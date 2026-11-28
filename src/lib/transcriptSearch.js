@@ -9,6 +9,7 @@ import {
 } from "@/lib/bfeRoster";
 
 const CORPUS_GZ_PATH = path.join(process.cwd(), "src/data/transcriptCorpus.json.gz");
+const STATS_JSON_PATH = path.join(process.cwd(), "src/data/transcriptStats.json");
 const EXTRA_TRANSCRIPTS_DIR = path.join(process.cwd(), "src/data/synced-transcripts");
 
 const STOPWORDS = new Set([
@@ -285,6 +286,19 @@ export function getArchiveStats() {
   const currentSynced = getSyncedFileCount();
   if (cachedStats && cachedStatsSyncedCount === currentSynced) {
     return cachedStats;
+  }
+  // Fast zero-gunzip path when no extra uncompacted files exist beyond transcriptCorpus.json.gz
+  if (currentSynced === 0 && fs.existsSync(STATS_JSON_PATH)) {
+    try {
+      const precomputed = JSON.parse(fs.readFileSync(STATS_JSON_PATH, "utf-8"));
+      if (precomputed?.episodeCount) {
+        cachedStats = precomputed;
+        cachedStatsSyncedCount = 0;
+        return cachedStats;
+      }
+    } catch {
+      // fall through
+    }
   }
   if (cachedIndex && cachedSyncedCount === currentSynced) {
     const epNums = cachedIndex.episodesMeta.map((e) => e.epNum).filter(Boolean);
