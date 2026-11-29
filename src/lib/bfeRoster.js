@@ -16,7 +16,7 @@ export const PATRON_NICKNAME_LORE = [
   "Ryan Kuketz ('The cool cat himself')",
   "Dirk Diggler ('Dirk, whose friends call him Diggler')",
   "Cheesy ('Cheesy with a fish on a bike' — weekly pun handle variant)",
-  "Dwayne Smith ('Say it with me: Dwayne Smith!' — Poet Laureate / OG of the BFE)",
+  "Dwayne Smith ('Say it with me: Dwayne Smith! Dwayne Smith!' — Poet Laureate / OG of the BFE: first ever mentioned in Ep 16 Days of Thunder [2020-06-23]; called Georgia his favorite host in Ep 22 [2020-08-04]; the 'Dwayne Smith! Dwayne Smith!' double-echo call-and-response with Georgia first happened in Ep 23 Girl with the Dragon Tattoo [2020-08-11] and became an official recurring bit in Ep 32 Bridget Jones's Diary [2020-10-13], before Ian later put Georgia's voice clip onto a soundboard button around Ep 300–301)",
   "Norfolk Domus ('Dom', Fifth-Seat & Fantasy Football regular)",
   "John Humphrey's Right Foot ('Mr. Foote' / 'Or his left')",
   "Timmy Tim Tim ('Timmy!')",

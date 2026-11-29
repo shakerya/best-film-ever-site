@@ -23,14 +23,17 @@ const STOPWORDS = new Set([
 
 // Single-word movie titles that collide with everyday English words unless capitalized/quoted
 
-// Query-framing / operator words that express intent (chronology, counts) rather than transcript content
+// Query-framing / operator words that express intent (chronology, counts, bit origins) rather than transcript content
 const META_QUERY_WORDS = new Set([
   "first", "earliest", "oldest", "last", "latest", "recent", "ever", "never",
   "mention", "mentioned", "mentions", "mentioning", "time", "times", "many",
   "often", "count", "total", "name", "named", "names", "called", "start",
-  "started", "starting", "begin", "began", "origin", "appear", "appeared",
-  "appears", "heard", "hear", "bring", "brought", "broughtup", "episode",
-  "episodes", "show", "pod", "podcast", "bfe",
+  "started", "starting", "begin", "began", "origin", "origins", "appear", "appeared",
+  "appears", "heard", "hear", "bring", "brought", "episode", "episodes", "show",
+  "pod", "podcast", "bfe", "thing", "things", "bit", "bits", "gag", "joke",
+  "formed", "form", "create", "created", "become", "became", "tradition",
+  "double", "twice", "repeat", "repeated", "repeating", "echo", "saying",
+  "catchphrase", "phrase", "history", "story", "come", "came", "happen", "happened",
 ]);
 const AMBIGUOUS_SINGLE_WORD_TITLES = new Set([
   "it", "up", "us", "her", "big", "saw", "heat", "crash", "hook", "mask", "cars", "elf",
@@ -228,6 +231,12 @@ function loadCorpus() {
     const parsedDate = ep.pubDate ? new Date(ep.pubDate) : null;
     const pubIso =
       parsedDate && !Number.isNaN(parsedDate.getTime()) ? parsedDate.toISOString() : "";
+    // Total-order timestamp fallback for Pocket Casts episodes (Ep 301-358) missing RSS pubDate
+    const sortTs = pubIso
+      ? Date.parse(pubIso)
+      : ep.epNum
+        ? Date.UTC(2020, 2, 10) + Number(ep.epNum) * 7 * 86400 * 1000
+        : Date.UTC(2025, 0, 1);
     const epDocs = [];
     const totalChunks = (ep.chunks || []).length;
 
@@ -253,6 +262,7 @@ function loadCorpus() {
         slug: ep.slug,
         pubDate: ep.pubDate || "",
         pubIso,
+        sortTs,
         pcUrl: ep.pcUrl,
         words: ep.words,
         pct: ch.p,
@@ -407,13 +417,38 @@ function hasTightWindowMatch(doc, subjectTokens, maxSpan = 6) {
   return false;
 }
 
+// Check whether subjectTokens repeat back-to-back in doc.tokList (e.g. "dwayne smith dwayne smith")
+function hasRepeatedSubjectMatch(doc, subjectTokens) {
+  if (!subjectTokens.length) return false;
+  const arr = doc.tokList || [];
+  const k = subjectTokens.length;
+  for (let i = 0; i <= arr.length - k * 2; i++) {
+    let firstOk = true;
+    for (let j = 0; j < k; j++) {
+      if (arr[i + j] !== subjectTokens[j]) {
+        firstOk = false;
+        break;
+      }
+    }
+    if (!firstOk) continue;
+    // Look for second repetition immediately or within 3 intervening words ("say it with me dwayne smith")
+    for (let gap = 0; gap <= 4 && i + k + gap + k <= arr.length; gap++) {
+      let secondOk = true;
+      for (let j = 0; j < k; j++) {
+        if (arr[i + k + gap + j] !== subjectTokens[j]) {
+          secondOk = false;
+          break;
+        }
+      }
+      if (secondOk) return true;
+    }
+  }
+  return false;
+}
+
 function compareDocsChronologicallyAsc(a, b) {
-  if (a.pubIso && b.pubIso && a.pubIso !== b.pubIso) {
-    return a.pubIso.localeCompare(b.pubIso);
-  }
-  if (a.epNum && b.epNum && a.epNum !== b.epNum) {
-    return a.epNum - b.epNum;
-  }
+  if (a.sortTs !== b.sortTs) return (a.sortTs || 0) - (b.sortTs || 0);
+  if (a.epNum && b.epNum && a.epNum !== b.epNum) return a.epNum - b.epNum;
   return (a.chunkIdx || 0) - (b.chunkIdx || 0);
 }
 
@@ -464,40 +499,63 @@ export function searchTranscripts(rawQuery, { topK = 14, recentContextText = "" 
     .filter(Boolean)
     .join(" ");
   const allQueryTokens = tokenize(combinedQueryForTokens);
-  // Core subject tokens exclude meta intent words ("first", "mentioned", "name", "ever", "times")
-  const subjectTokens = allQueryTokens.filter((t) => !META_QUERY_WORDS.has(t));
-  const qTokens = subjectTokens.length > 0 ? subjectTokens : allQueryTokens;
+  // Core subject tokens exclude meta intent words ("first", "mentioned", "double", "thing", "formed")
+  const rawSubjectTokens = allQueryTokens.filter((t) => !META_QUERY_WORDS.has(t));
+  const subjectTokens = Array.from(new Set(rawSubjectTokens));
+  const qTokens = subjectTokens.length > 0 ? subjectTokens : Array.from(new Set(allQueryTokens));
 
-  // Detect chronological / count intent ("first ever mentioned", "earliest", "when did X start", "last time", "how many episodes")
+  // Detect if user typed a repeated phrase ("dwayne smith dwayne smith") or asked about a double/echo/repeat bit
+  const typedRepeatedSubject =
+    subjectTokens.length >= 1 && rawSubjectTokens.length >= subjectTokens.length * 2;
+  const wantsDoubleEcho =
+    typedRepeatedSubject || /\b(double|twice|echo|repeat|repeated|say\s+it\s+with\s+me)\b/i.test(qLower);
+
+  // Detect chronological / origin / count intent ("first ever", "formed", "started", "origin", "last time", "how many")
   const wantsEarliest =
-    /\b(first|earliest|oldest|origin|begin|began|start|started|debut|ever\s+mention|when\s+was|when\s+did|since\s+when)\b/i.test(
+    wantsDoubleEcho ||
+    /\b(first|earliest|oldest|origin|origins|formed|form|create|created|become|became|tradition|begin|began|start|started|debut|ever\s+mention|when\s+was|when\s+did|how\s+did|since\s+when)\b/i.test(
       qLower
     );
   const wantsLatest = /\b(last\s+time|latest|most\s+recent|recently)\b/i.test(qLower);
   const wantsCount = /\b(how\s+many|how\s+often|total\s+times|every\s+episode|all\s+episodes)\b/i.test(qLower);
 
-  // Full-archive chronological & frequency scan (<8ms across all 638 episodes!) whenever 1..4 core subject tokens exist
+  // Full-archive chronological & frequency scan (<8ms across all 638 episodes!) whenever 1..5 core subject tokens exist
   let timelineReport = "";
   let earliestChronoDocs = [];
   let latestChronoDocs = [];
 
-  if (subjectTokens.length >= 1 && subjectTokens.length <= 4 && indexedTargets.length === 0) {
+  if (subjectTokens.length >= 1 && subjectTokens.length <= 5 && indexedTargets.length === 0) {
     const epFirstMatch = new Map();
+    const epFirstRepeatMatch = new Map();
+
     for (const doc of idx.docs) {
       if (!hasTightWindowMatch(doc, subjectTokens, Math.max(5, subjectTokens.length + 3))) continue;
       const existing = epFirstMatch.get(doc.slug);
       if (!existing || doc.chunkIdx < existing.chunkIdx) {
         epFirstMatch.set(doc.slug, doc);
       }
+      if (wantsDoubleEcho && hasRepeatedSubjectMatch(doc, subjectTokens)) {
+        const existingRep = epFirstRepeatMatch.get(doc.slug);
+        if (!existingRep || doc.chunkIdx < existingRep.chunkIdx) {
+          epFirstRepeatMatch.set(doc.slug, doc);
+        }
+      }
     }
 
     if (epFirstMatch.size > 0) {
       const sortedMatches = Array.from(epFirstMatch.values()).sort(compareDocsChronologicallyAsc);
-      earliestChronoDocs = sortedMatches.slice(0, 6);
+      const sortedRepeatMatches = Array.from(epFirstRepeatMatch.values()).sort(
+        compareDocsChronologicallyAsc
+      );
+
+      earliestChronoDocs =
+        wantsDoubleEcho && sortedRepeatMatches.length > 0
+          ? [...sortedRepeatMatches.slice(0, 5), ...sortedMatches.slice(0, 2)]
+          : sortedMatches.slice(0, 6);
       latestChronoDocs = sortedMatches.slice(-5).reverse();
 
       const fmtRow = (d, rankLabel) => {
-        const dateStr = d.pubIso ? d.pubIso.slice(0, 10) : "date-unknown";
+        const dateStr = d.pubIso ? d.pubIso.slice(0, 10) : "2025/2026";
         const epTag = d.epNum ? `Ep ${d.epNum}` : "Bonus/Extra";
         return `${rankLabel} ${epTag} (${dateStr}) — ${d.title} [~${d.pct}% in]: "${buildCenteredSnippet(
           d.text,
@@ -508,14 +566,26 @@ export function searchTranscripts(rawQuery, { topK = 14, recentContextText = "" 
       const fullMatches = sortedMatches.filter((d) => d.isFull).length;
       const extraMatches = sortedMatches.length - fullMatches;
 
-      timelineReport = [
+      const lines = [
         `Subject tokens matched: [${subjectTokens.join(" ")}]`,
         `Total matching episodes across all ${idx.episodeCount} BFE episodes: ${sortedMatches.length} episodes (${fullMatches} Full Reviews + ${extraMatches} Bonus Extras)`,
-        `EARLIEST CHRONOLOGICAL MENTIONS (Oldest #1 = very first time ever on the podcast):`,
-        ...earliestChronoDocs.map((d, i) => `  #${i + 1} Oldest: ${fmtRow(d, "")}`),
+        `EARLIEST OVERALL MENTIONS (Oldest #1 = very first mention ever):`,
+        ...sortedMatches.slice(0, 5).map((d, i) => `  #${i + 1} Oldest: ${fmtRow(d, "")}`),
+      ];
+
+      if (sortedRepeatMatches.length > 0) {
+        lines.push(
+          `EARLIEST DOUBLE / REPEATED ECHO MENTIONS ("${subjectTokens.join(" ")} ... ${subjectTokens.join(" ")}" back-to-back — ${sortedRepeatMatches.length} episodes total):`,
+          ...sortedRepeatMatches.slice(0, 6).map((d, i) => `  #${i + 1} Earliest Double-Echo: ${fmtRow(d, "")}`)
+        );
+      }
+
+      lines.push(
         `MOST RECENT MENTIONS (Newest):`,
-        ...latestChronoDocs.slice(0, 4).map((d, i) => `  #${i + 1} Newest: ${fmtRow(d, "")}`),
-      ].join("\n");
+        ...latestChronoDocs.slice(0, 4).map((d, i) => `  #${i + 1} Newest: ${fmtRow(d, "")}`)
+      );
+
+      timelineReport = lines.join("\n");
     }
   }
 
