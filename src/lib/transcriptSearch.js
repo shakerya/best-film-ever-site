@@ -22,6 +22,16 @@ const STOPWORDS = new Set([
 ]);
 
 // Single-word movie titles that collide with everyday English words unless capitalized/quoted
+
+// Query-framing / operator words that express intent (chronology, counts) rather than transcript content
+const META_QUERY_WORDS = new Set([
+  "first", "earliest", "oldest", "last", "latest", "recent", "ever", "never",
+  "mention", "mentioned", "mentions", "mentioning", "time", "times", "many",
+  "often", "count", "total", "name", "named", "names", "called", "start",
+  "started", "starting", "begin", "began", "origin", "appear", "appeared",
+  "appears", "heard", "hear", "bring", "brought", "broughtup", "episode",
+  "episodes", "show", "pod", "podcast", "bfe",
+]);
 const AMBIGUOUS_SINGLE_WORD_TITLES = new Set([
   "it", "up", "us", "her", "big", "saw", "heat", "crash", "hook", "mask", "cars", "elf",
   "ted", "argo", "dune", "life", "snatch", "speed", "seven", "se7en", "drive", "taken",
@@ -183,7 +193,10 @@ function readAllTranscriptEpisodesRaw() {
 }
 
 function normalizePhoneticPhrases(raw) {
-  let s = String(raw || "").toLowerCase();
+  // Strip English possessives ('s / ’s) BEFORE phrase & token matching so "Duane Smith's" -> "dwayne smith"
+  let s = String(raw || "")
+    .toLowerCase()
+    .replace(/['’]s\b/g, "");
   for (const [re, replacement] of PHONETIC_PHRASE_REPLACEMENTS) {
     s = s.replace(re, replacement);
   }
@@ -212,6 +225,9 @@ function loadCorpus() {
   for (const ep of episodes) {
     const titleLower = String(ep.title || "").toLowerCase();
     const titleTokens = new Set(tokenize(ep.title));
+    const parsedDate = ep.pubDate ? new Date(ep.pubDate) : null;
+    const pubIso =
+      parsedDate && !Number.isNaN(parsedDate.getTime()) ? parsedDate.toISOString() : "";
     const epDocs = [];
     const totalChunks = (ep.chunks || []).length;
 
@@ -235,11 +251,14 @@ function loadCorpus() {
         titleLower,
         titleTokens,
         slug: ep.slug,
+        pubDate: ep.pubDate || "",
+        pubIso,
         pcUrl: ep.pcUrl,
         words: ep.words,
         pct: ch.p,
         section: ch.s,
         text: ch.t,
+        tokList: toks,
         len: toks.length,
         tf,
       };
@@ -358,10 +377,65 @@ export function getCatalogSummaryForPrompt() {
     .join(" | ");
 }
 
+// Check whether all subjectTokens appear within a tight proximity window inside doc.tokList
+function hasTightWindowMatch(doc, subjectTokens, maxSpan = 6) {
+  if (!subjectTokens.length) return false;
+  for (const st of subjectTokens) {
+    if (!doc.tf.has(st)) return false;
+  }
+  if (subjectTokens.length === 1) return true;
+
+  const targetSet = new Set(subjectTokens);
+  const arr = doc.tokList || [];
+  // Fast contiguous phrase check first
+  if (subjectTokens.length === 2) {
+    const [t0, t1] = subjectTokens;
+    for (let i = 0; i < arr.length - 1; i++) {
+      if (arr[i] === t0 && (arr[i + 1] === t1 || arr[i + 2] === t1)) return true;
+    }
+  }
+  // Sliding window proximity check for 2..5 subject tokens
+  for (let i = 0; i < arr.length; i++) {
+    if (!targetSet.has(arr[i])) continue;
+    const found = new Set([arr[i]]);
+    const end = Math.min(arr.length, i + maxSpan);
+    for (let j = i + 1; j < end; j++) {
+      if (targetSet.has(arr[j])) found.add(arr[j]);
+    }
+    if (found.size === targetSet.size) return true;
+  }
+  return false;
+}
+
+function compareDocsChronologicallyAsc(a, b) {
+  if (a.pubIso && b.pubIso && a.pubIso !== b.pubIso) {
+    return a.pubIso.localeCompare(b.pubIso);
+  }
+  if (a.epNum && b.epNum && a.epNum !== b.epNum) {
+    return a.epNum - b.epNum;
+  }
+  return (a.chunkIdx || 0) - (b.chunkIdx || 0);
+}
+
+function buildCenteredSnippet(text, subjectTokens) {
+  const raw = String(text || "").replace(/\s+/g, " ").trim();
+  if (raw.length <= 280) return raw;
+  const lower = normalizePhoneticPhrases(raw);
+  let pos = -1;
+  if (subjectTokens.length >= 2) {
+    pos = lower.indexOf(subjectTokens.slice(0, 2).join(" "));
+  }
+  if (pos < 0 && subjectTokens[0]) {
+    pos = lower.indexOf(subjectTokens[0]);
+  }
+  const start = pos > 75 ? pos - 75 : 0;
+  return (start > 0 ? "…" : "") + raw.slice(start, start + 290).trim() + "…";
+}
+
 export function searchTranscripts(rawQuery, { topK = 14, recentContextText = "" } = {}) {
   const idx = loadCorpus();
   const qLower = String(rawQuery || "").toLowerCase().trim();
-  if (!qLower) return { sources: [], targetEpisodes: [], unindexedTargets: [] };
+  if (!qLower) return { sources: [], targetEpisodes: [], unindexedTargets: [], timelineReport: "" };
 
   // Detect targeted movie(s) from the question first; if none in current question (e.g. "what score did Liam give it?"),
   // fall back to movies mentioned in the immediately preceding chat turn!
@@ -389,7 +463,61 @@ export function searchTranscripts(rawQuery, { topK = 14, recentContextText = "" 
   ]
     .filter(Boolean)
     .join(" ");
-  const qTokens = tokenize(combinedQueryForTokens);
+  const allQueryTokens = tokenize(combinedQueryForTokens);
+  // Core subject tokens exclude meta intent words ("first", "mentioned", "name", "ever", "times")
+  const subjectTokens = allQueryTokens.filter((t) => !META_QUERY_WORDS.has(t));
+  const qTokens = subjectTokens.length > 0 ? subjectTokens : allQueryTokens;
+
+  // Detect chronological / count intent ("first ever mentioned", "earliest", "when did X start", "last time", "how many episodes")
+  const wantsEarliest =
+    /\b(first|earliest|oldest|origin|begin|began|start|started|debut|ever\s+mention|when\s+was|when\s+did|since\s+when)\b/i.test(
+      qLower
+    );
+  const wantsLatest = /\b(last\s+time|latest|most\s+recent|recently)\b/i.test(qLower);
+  const wantsCount = /\b(how\s+many|how\s+often|total\s+times|every\s+episode|all\s+episodes)\b/i.test(qLower);
+
+  // Full-archive chronological & frequency scan (<8ms across all 638 episodes!) whenever 1..4 core subject tokens exist
+  let timelineReport = "";
+  let earliestChronoDocs = [];
+  let latestChronoDocs = [];
+
+  if (subjectTokens.length >= 1 && subjectTokens.length <= 4 && indexedTargets.length === 0) {
+    const epFirstMatch = new Map();
+    for (const doc of idx.docs) {
+      if (!hasTightWindowMatch(doc, subjectTokens, Math.max(5, subjectTokens.length + 3))) continue;
+      const existing = epFirstMatch.get(doc.slug);
+      if (!existing || doc.chunkIdx < existing.chunkIdx) {
+        epFirstMatch.set(doc.slug, doc);
+      }
+    }
+
+    if (epFirstMatch.size > 0) {
+      const sortedMatches = Array.from(epFirstMatch.values()).sort(compareDocsChronologicallyAsc);
+      earliestChronoDocs = sortedMatches.slice(0, 6);
+      latestChronoDocs = sortedMatches.slice(-5).reverse();
+
+      const fmtRow = (d, rankLabel) => {
+        const dateStr = d.pubIso ? d.pubIso.slice(0, 10) : "date-unknown";
+        const epTag = d.epNum ? `Ep ${d.epNum}` : "Bonus/Extra";
+        return `${rankLabel} ${epTag} (${dateStr}) — ${d.title} [~${d.pct}% in]: "${buildCenteredSnippet(
+          d.text,
+          subjectTokens
+        )}"`;
+      };
+
+      const fullMatches = sortedMatches.filter((d) => d.isFull).length;
+      const extraMatches = sortedMatches.length - fullMatches;
+
+      timelineReport = [
+        `Subject tokens matched: [${subjectTokens.join(" ")}]`,
+        `Total matching episodes across all ${idx.episodeCount} BFE episodes: ${sortedMatches.length} episodes (${fullMatches} Full Reviews + ${extraMatches} Bonus Extras)`,
+        `EARLIEST CHRONOLOGICAL MENTIONS (Oldest #1 = very first time ever on the podcast):`,
+        ...earliestChronoDocs.map((d, i) => `  #${i + 1} Oldest: ${fmtRow(d, "")}`),
+        `MOST RECENT MENTIONS (Newest):`,
+        ...latestChronoDocs.slice(0, 4).map((d, i) => `  #${i + 1} Newest: ${fmtRow(d, "")}`),
+      ].join("\n");
+    }
+  }
 
   // Detect segment intent boosts
   const wantsScoreOrVerdict =
@@ -441,13 +569,9 @@ export function searchTranscripts(rawQuery, { topK = 14, recentContextText = "" 
     if (wantsEndgame && doc.pct >= 62) score *= 1.3;
     if (wantsHostsOrGuest && doc.chunkIdx <= 1) score *= 1.5;
 
-    // Exact multi-word phrase boost
-    if (qTokens.length >= 2) {
-      const textLower = doc.text.toLowerCase();
-      const phrase = qTokens.slice(0, 3).join(" ");
-      if (phrase.length >= 6 && textLower.includes(phrase)) {
-        score += 7;
-      }
+    // Exact / tight-window multi-token subject boost (prevents "Will Smith" from outranking "Dwayne Smith")
+    if (subjectTokens.length >= 2 && hasTightWindowMatch(doc, subjectTokens, subjectTokens.length + 2)) {
+      score += 18;
     }
 
     scored.push({ doc, score });
@@ -463,6 +587,18 @@ export function searchTranscripts(rawQuery, { topK = 14, recentContextText = "" 
     pickedIds.add(doc.docId);
     pickedDocs.push({ doc, score: scoreVal });
   };
+
+  // Pin earliest / latest chronological episodes FIRST when user asks "first ever", "earliest", "when did X start", "last time", or "how many"!
+  if (wantsEarliest && earliestChronoDocs.length > 0) {
+    for (let i = 0; i < Math.min(5, earliestChronoDocs.length); i++) {
+      pushDoc(earliestChronoDocs[i], 120 - i);
+    }
+  }
+  if ((wantsLatest || wantsCount) && latestChronoDocs.length > 0) {
+    for (let i = 0; i < Math.min(3, latestChronoDocs.length); i++) {
+      pushDoc(latestChronoDocs[i], 110 - i);
+    }
+  }
 
   // Pin key structural segments for targeted episode(s) so host lineup + final scores/verdicts are NEVER missed!
   if (indexedTargets.length > 0) {
@@ -520,6 +656,7 @@ export function searchTranscripts(rawQuery, { topK = 14, recentContextText = "" 
     epNum: doc.epNum,
     title: doc.title,
     slug: doc.slug,
+    pubDate: doc.pubIso ? doc.pubIso.slice(0, 10) : "",
     section: doc.section,
     pct: doc.pct,
     score: Math.round(score * 100) / 100,
@@ -530,5 +667,6 @@ export function searchTranscripts(rawQuery, { topK = 14, recentContextText = "" 
     sources,
     targetEpisodes: indexedTargets,
     unindexedTargets,
+    timelineReport,
   };
 }

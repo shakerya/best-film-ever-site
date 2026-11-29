@@ -225,7 +225,7 @@ export default async function EpisodePage({ params }) {
         revalidate: 86400,
         minScore: 55,
       });
-      if (resolved?.movieId) bundle = await getMovieBundle(resolved.movieId);
+      if (resolved?.movieId) bundle = await getMovieBundle(resolved.movieId, { epNum });
     } catch (e) {
       console.error("[TMDB] lookup failed:", e);
       resolved = null;
@@ -597,6 +597,7 @@ export default async function EpisodePage({ params }) {
                 movieTitle={movieTitle}
                 releaseYear={year}
                 ageGameCast={ageGameCast}
+                onAirMatched={Boolean(bundle?.ageGameOnAirMatched)}
                 budget={details?.budget || 0}
                 revenue={details?.revenue || 0}
               />

@@ -49,13 +49,14 @@ async function generateGroundedAnswer({
   history = [],
   sources = [],
   unindexedTargets = [],
+  timelineReport = "",
   leaderboard = [],
   stats,
 }) {
   const contextBlocks = sources
     .map(
       (s, i) =>
-        `[Excerpt ${i + 1} | ${s.title} | ${s.section} (~${s.pct}% into episode)]\n${s.text}`
+        `[Excerpt ${i + 1} | ${s.title}${s.pubDate ? ` (${s.pubDate})` : ""} | ${s.section} (~${s.pct}% into episode)]\n${s.text}`
     )
     .join("\n\n");
 
@@ -164,7 +165,11 @@ ${catalogLine}
 
 VERIFIED OFFICIAL SCORECARDS (Episodes ${stats?.minEpNum || 82}–358, Ranked High-to-Low):
 ${scoreTableSummary}
-
+${
+  timelineReport
+    ? `\nARCHIVE-WIDE CHRONOLOGICAL & FREQUENCY SCAN (Computed across ALL ${stats?.episodeCount || 638} episodes — use this for "first ever", "earliest", "latest", or "how many times" questions!):\n${timelineReport}\n`
+    : ""
+}
 RETRIEVED TRANSCRIPT EXCERPTS FOR THIS QUERY:
 ${contextBlocks || "(No direct transcript passages matched — rely on the 358-Episode Catalog and Official Scorecards above.)"}`;
 
@@ -343,7 +348,7 @@ export async function POST(req) {
       .join(" ");
 
     const stats = getArchiveStats();
-    const { sources, unindexedTargets } = searchTranscripts(question, {
+    const { sources, unindexedTargets, timelineReport } = searchTranscripts(question, {
       topK: 15,
       recentContextText,
     });
@@ -353,6 +358,7 @@ export async function POST(req) {
       history,
       sources,
       unindexedTargets,
+      timelineReport,
       leaderboard,
       stats,
     });

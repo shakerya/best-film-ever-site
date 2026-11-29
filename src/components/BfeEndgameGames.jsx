@@ -21,6 +21,7 @@ export default function BfeEndgameGames({
   movieTitle,
   releaseYear,
   ageGameCast = [],
+  onAirMatched = false,
   budget = 0,
   revenue = 0,
 }) {
@@ -63,10 +64,17 @@ export default function BfeEndgameGames({
 
       {hasAgeGame ? (
         <div className="rounded-2xl bg-zinc-950/75 p-5 ring-1 ring-white/[0.08]">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h3 className="text-sm font-semibold text-white">
-              The Age Game {releaseYear ? `(${releaseYear})` : ""}
-            </h3>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="text-sm font-semibold text-white">
+                The Age Game {releaseYear ? `(${releaseYear})` : ""}
+              </h3>
+              {onAirMatched ? (
+                <span className="rounded-full bg-amber-300/10 px-2 py-0.5 text-[10px] font-medium text-amber-300 ring-1 ring-amber-300/25">
+                  On-Air Episode Lineup
+                </span>
+              ) : null}
+            </div>
             <span className="text-xs text-zinc-500">
               {neededToWin} pts needed to win (of {ageGameCast.length})
             </span>

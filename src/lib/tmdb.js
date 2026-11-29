@@ -1,5 +1,6 @@
 // src/lib/tmdb.js
 import episodeTmdbMap from "@/data/episodeTmdbMap.json";
+import episodeAgeGameMap from "@/data/episodeAgeGameMap.json";
 import { getEpisodeNumberIfFullReview } from "@/lib/episodeMeta";
 
 const TMDB_BASE = "https://api.themoviedb.org/3";
@@ -99,7 +100,7 @@ export async function getMovieImages(movieId) {
   );
 }
 
-export async function getMovieBundle(movieId) {
+export async function getMovieBundle(movieId, { epNum = null } = {}) {
   const [details, credits, images] = await Promise.all([
     getMovieDetails(movieId),
     getMovieCredits(movieId),
@@ -107,8 +108,24 @@ export async function getMovieBundle(movieId) {
   ]);
 
   const director = pickDirector(credits?.crew || []);
-  const cast = topCast(credits?.cast || [], 10);
-  const ageGameCast = await buildAgeGameCast(details, cast.slice(0, 5)).catch(() => []);
+  const cast = topCast(credits?.cast || [], 12);
+
+  const precomputedAge = epNum ? episodeAgeGameMap[String(epNum)] : null;
+  let ageGameCast = [];
+  let ageGameOnAirMatched = false;
+
+  if (precomputedAge?.cast?.length >= 3) {
+    ageGameOnAirMatched = Boolean(precomputedAge.onAirMatched);
+    ageGameCast = precomputedAge.cast.map((c) => ({
+      id: c.id,
+      name: c.name,
+      character: c.character || "",
+      profileUrl: c.profilePath ? tmdbImageUrl(c.profilePath, "w342") : "",
+      ageAtRelease: c.ageAtRelease,
+    }));
+  } else {
+    ageGameCast = await buildAgeGameCast(details, cast.slice(0, 6)).catch(() => []);
+  }
 
   return {
     details,
@@ -116,6 +133,7 @@ export async function getMovieBundle(movieId) {
     cast,
     images,
     ageGameCast,
+    ageGameOnAirMatched,
   };
 }
 
