@@ -80,14 +80,16 @@ export default function AudioPlayerProvider({ children }) {
 
           <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-3 sm:px-6">
             <div className="flex items-center gap-3 min-w-0">
-              {track.posterUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={track.posterUrl}
-                  alt={track.title}
-                  className="h-11 w-8 rounded-md object-cover ring-1 ring-white/15 shrink-0"
-                />
-              ) : null}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={track.posterUrl || "/bfe-logo.png"}
+                alt={track.title}
+                className={
+                  track.posterUrl
+                    ? "h-11 w-8 rounded-md object-cover ring-1 ring-white/15 shrink-0"
+                    : "h-9 w-9 rounded-lg object-cover ring-1 ring-white/15 shrink-0"
+                }
+              />
               <div className="min-w-0">
                 <div className="text-[10px] font-semibold uppercase tracking-wider text-amber-300">
                   Now Playing

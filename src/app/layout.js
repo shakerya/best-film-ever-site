@@ -39,13 +39,15 @@ export const metadata = {
     description:
       "Browse Best Film Ever episodes like a movie library — submit Patron Fifth-Seats, vote in the Beetroot Poll, and play along with the hosts.",
     siteName: "Best Film Ever",
+    images: [{ url: "/bfe-logo-512.png", width: 512, height: 512, alt: "Best Film Ever" }],
   },
   twitter: {
-    card: "summary_large_image",
+    card: "summary",
     title: "Best Film Ever",
     description:
       "Browse Best Film Ever episodes like a movie library — submit Patron Fifth-Seats, vote in the Beetroot Poll, and play along with the hosts.",
     creator: "@aashrey_",
+    images: ["/bfe-logo-512.png"],
   },
 };
 

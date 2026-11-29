@@ -1,4 +1,6 @@
 // src/app/fifth-seat/opengraph-image.js
+import fs from "node:fs";
+import path from "node:path";
 import { ImageResponse } from "next/og";
 import { readBfeState, computeBeetrootSummary } from "@/lib/bfeStore";
 import { getMovieByIdCached, tmdbImageUrl } from "@/lib/tmdb";
@@ -7,6 +9,14 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
+
+let BFE_LOGO_DATA_URI = "";
+try {
+  const buf = fs.readFileSync(path.join(process.cwd(), "public", "bfe-logo.png"));
+  BFE_LOGO_DATA_URI = `data:image/png;base64,${buf.toString("base64")}`;
+} catch {
+  BFE_LOGO_DATA_URI = "";
+}
 
 export default async function Image() {
   const state = await readBfeState();
@@ -84,20 +94,20 @@ export default async function Image() {
                 gap: "12px",
               }}
             >
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  background: "#e11d48",
-                  borderRadius: "10px",
-                  padding: "6px 12px",
-                  fontSize: 20,
-                  fontWeight: 900,
-                }}
-              >
-                BFE
-              </div>
+              {BFE_LOGO_DATA_URI ? (
+                <img
+                  src={BFE_LOGO_DATA_URI}
+                  alt=""
+                  width={38}
+                  height={38}
+                  style={{
+                    width: "38px",
+                    height: "38px",
+                    borderRadius: "10px",
+                    border: "1px solid rgba(255,255,255,0.22)",
+                  }}
+                />
+              ) : null}
               <div
                 style={{
                   display: "flex",

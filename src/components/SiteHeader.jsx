@@ -20,10 +20,13 @@ export default function SiteHeader() {
         {/* Top Row: Brand + Desktop Nav + Compact Actions */}
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-5 min-w-0">
-            <Link href="/" className="group flex items-center gap-2 shrink-0">
-              <span className="inline-flex h-6 w-6 sm:h-7 sm:w-7 items-center justify-center rounded-lg bg-rose-600 text-[10px] sm:text-[11px] font-black tracking-tight text-white shadow-sm ring-1 ring-white/15 group-hover:bg-rose-500 transition">
-                BFE
-              </span>
+            <Link href="/" className="group flex items-center gap-2.5 shrink-0">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/bfe-logo.png"
+                alt="Best Film Ever"
+                className="h-7 w-7 sm:h-8 sm:w-8 rounded-lg object-cover shadow-sm ring-1 ring-white/15 group-hover:scale-[1.03] transition"
+              />
               <span className="whitespace-nowrap text-sm sm:text-[15px] font-semibold tracking-tight text-white">
                 Best Film Ever
               </span>

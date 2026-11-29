@@ -509,9 +509,12 @@ export default function AdminClient() {
                 className="rounded-2xl bg-black p-4 ring-1 ring-zinc-800 space-y-3"
               >
                 <div className="flex items-start gap-2.5">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-rose-600 text-xs font-black tracking-tight text-white ring-1 ring-white/15">
-                    BFE
-                  </div>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src="/bfe-logo.png"
+                    alt="Best Film Ever"
+                    className="h-9 w-9 shrink-0 rounded-full object-cover ring-1 ring-white/15"
+                  />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5 text-xs">
                       <span className="truncate font-bold text-white">Best Film Ever</span>

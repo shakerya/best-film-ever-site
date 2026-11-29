@@ -488,6 +488,14 @@ export default function ArchiveChatClient({ stats, hasLlmKey, requiresPasscode }
       {isEmpty ? (
         <div className="flex flex-1 flex-col justify-center py-8 sm:py-14">
           <div className="text-center">
+            <div className="mx-auto mb-4 flex justify-center">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/bfe-logo.png"
+                alt="Best Film Ever"
+                className="h-12 w-12 sm:h-14 sm:w-14 rounded-2xl object-cover shadow-lg ring-1 ring-white/15"
+              />
+            </div>
             <div className="mx-auto mb-3.5 inline-flex items-center gap-2 rounded-full bg-white/[0.04] px-3 py-1 text-[11px] font-medium text-amber-300 ring-1 ring-white/[0.08]">
               <span>100% Indexed · Episode 1 to {stats.maxEpNum}</span>
             </div>
@@ -590,9 +598,12 @@ export default function ArchiveChatClient({ stats, hasLlmKey, requiresPasscode }
                 >
                   <div className="mb-3 flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <span className="inline-flex h-6 w-6 items-center justify-center rounded-lg bg-amber-300 text-[10px] font-black tracking-tight text-zinc-950">
-                        BFE
-                      </span>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src="/bfe-logo.png"
+                        alt="Best Film Ever"
+                        className="h-6 w-6 shrink-0 rounded-md object-cover ring-1 ring-white/15"
+                      />
                       <span className="text-xs font-semibold text-white">Vault Archivist</span>
                       {m.model ? (
                         <span className="rounded-md bg-white/[0.05] px-1.5 py-0.5 text-[10px] text-zinc-400">
@@ -619,9 +630,12 @@ export default function ArchiveChatClient({ stats, hasLlmKey, requiresPasscode }
             {loading ? (
               <div className="rounded-2xl sm:rounded-3xl bg-zinc-900/45 p-4 sm:p-6 ring-1 ring-white/[0.07]">
                 <div className="flex items-center gap-3">
-                  <span className="inline-flex h-6 w-6 items-center justify-center rounded-lg bg-amber-300/20 text-[10px] font-black text-amber-300">
-                    BFE
-                  </span>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src="/bfe-logo.png"
+                    alt="Best Film Ever"
+                    className="h-6 w-6 shrink-0 rounded-md object-cover ring-1 ring-white/15 opacity-90"
+                  />
                   <div className="flex items-center gap-2 text-xs text-zinc-300">
                     <span>
                       Scanning {stats.chunkCount.toLocaleString()} segments across{" "}
