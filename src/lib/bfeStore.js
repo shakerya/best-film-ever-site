@@ -12,11 +12,24 @@ const STATE_FILE = path.join(process.cwd(), ".bfe-runtime-state.json");
 const STATE_SCHEMA_VERSION = 2;
 const REDIS_STATE_KEY = "bfe_state_v2";
 const REDIS_AUDIT_KEY = "bfe_audit_log_v2";
+const REDIS_DYNAMIC_TRANSCRIPTS_KEY = "bfe_dynamic_transcripts_v1";
 
 export const GOOGLE_BACKUP_SHEET_URL =
   "https://docs.google.com/spreadsheets/d/1vIPXbt6KfSXeuYTkJHgUPgf2K8TNpwdzyCdgsKK6hxs/edit";
 
 const DEFAULT_SCHEDULE = [
+  {
+    id: "dec-2026-everybody-wants-some",
+    title: "Everybody Wants Some!!",
+    year: "2016",
+    tmdbId: 295699,
+    episodeNum: 360,
+    episodeDate: "2026-12-08",
+    cutoffIso: "2026-12-06T18:00:00Z",
+    pickNote: "James DeGuzman's BFF Pick • Richard Linklater",
+    googleFormUrl: "",
+    status: "open",
+  },
   {
     id: "dec-2026-little-shop",
     title: "Little Shop of Horrors",
@@ -25,9 +38,9 @@ const DEFAULT_SCHEDULE = [
     episodeNum: 359,
     episodeDate: "2026-12-01",
     cutoffIso: "2026-11-29T18:00:00Z",
-    pickNote: "40th Anniversary Musical • feat. Special Guest Amy",
+    pickNote: "40th Anniversary Musical • with Musical Director Amy",
     googleFormUrl: "",
-    status: "open",
+    status: "closed",
   },
   {
     id: "nov-2026-gangs",
@@ -81,15 +94,43 @@ const DEFAULT_SCHEDULE = [
 
 const DEFAULT_GIF_ROUNDS = [
   {
+    id: "ep-359-iconic",
+    epNum: 359,
+    filmTitle: "Little Shop of Horrors",
+    randomWord: "Iconic",
+    hint: "Chosen by Musical Director Amy at the start of the Episode 359 Endgame.",
+    closesIso: "2026-12-06T18:00:00Z",
+    status: "open",
+    winnerEntryId: null,
+    entries: [],
+  },
+  {
     id: "ep-358-cannonball",
     epNum: 358,
     filmTitle: "Gangs of New York",
     randomWord: "Cannonball",
     hint: "Chosen by Kev at the start of the Episode 358 Endgame.",
     closesIso: "2026-11-29T18:00:00Z",
-    status: "open",
-    winnerEntryId: null,
-    entries: [],
+    status: "closed",
+    winnerEntryId: "seed-gif-358-shai",
+    entries: [
+      {
+        id: "seed-gif-358-shai",
+        name: "Shai Bergerfroind",
+        handle: "@Bergershai",
+        gifUrl: "https://media.giphy.com/media/uSfZr4NskbtbW/giphy.gif",
+        caption: "Pinkie Pie cannonball! (Episode 359 Winner)",
+        createdAt: "2026-11-28T16:00:00Z",
+      },
+      {
+        id: "seed-gif-358-jdg",
+        name: "James DeGuzman",
+        handle: "@JDG",
+        gifUrl: "https://media.giphy.com/media/pzuye8RSBJFgk/giphy.gif",
+        caption: "Ron Burgundy pool cannonball!",
+        createdAt: "2026-11-28T14:00:00Z",
+      },
+    ],
   },
   {
     id: "ep-357-sniper",
@@ -125,7 +166,52 @@ const DEFAULT_BEETROOT = {};
 
 function buildInitialFifthSeats() {
   return {
-    "dec-2026-little-shop": [],
+    "dec-2026-everybody-wants-some": [],
+    "dec-2026-little-shop": [
+      {
+        id: "seed-5th-359-1",
+        name: "Juleen",
+        score: 8,
+        thoughts:
+          "Rick Moranis was so good in this. I'm glad they changed the ending to where they survive — in the director's cut and the musical they both die and I didn't really like that fate for them.",
+        hostQuestion: "",
+        source: "transcript_verified",
+        readOnAir: true,
+        createdAt: "2026-11-29T18:00:00Z",
+      },
+      {
+        id: "seed-5th-359-2",
+        name: "Dwayne Smith",
+        score: 8,
+        thoughts:
+          "It's a musical, so surprisingly I love it — the humor, the songs, the whole crazy spectacle of it, and a great 80s cast (Rick Moranis, Steve Martin, John Candy, Bill Murray).",
+        hostQuestion: "",
+        source: "transcript_verified",
+        readOnAir: true,
+        createdAt: "2026-11-29T19:00:00Z",
+      },
+      {
+        id: "seed-5th-359-3",
+        name: "Richard",
+        score: 8,
+        thoughts: "No thoughts — eight out of ten.",
+        hostQuestion: "",
+        source: "transcript_verified",
+        readOnAir: true,
+        createdAt: "2026-11-29T20:00:00Z",
+      },
+      {
+        id: "seed-5th-359-4",
+        name: "Aashrey",
+        score: 6,
+        thoughts:
+          "Just all right. I thought Audrey II was a lot more interesting than Audrey I. The movie overall felt a little pointless.",
+        hostQuestion: "",
+        source: "transcript_verified",
+        readOnAir: true,
+        createdAt: "2026-11-30T01:00:00Z",
+      },
+    ],
     "nov-2026-gangs": [
       {
         id: "seed-5th-358-1",
@@ -187,10 +273,11 @@ export function getDefaultState() {
     beetroot: DEFAULT_BEETROOT,
     gifRounds: DEFAULT_GIF_ROUNDS,
     episodeOverrides: {},
+    ageGameOverrides: {},
   };
 }
 
-function getKvConfig() {
+export function getKvConfig() {
   const url = String(
     process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL || ""
   )
@@ -340,6 +427,84 @@ export async function writeBfeState(updater, auditEvent = null) {
   }
 
   return next;
+}
+
+let dynamicTranscriptsCache = null;
+let dynamicTranscriptsFetchedAt = 0;
+
+export async function readDynamicTranscriptsFromKv({ fresh = false, revalidate } = {}) {
+  const now = Date.now();
+  if (!fresh && dynamicTranscriptsCache && now - dynamicTranscriptsFetchedAt < 300_000) {
+    return dynamicTranscriptsCache;
+  }
+  const kv = getKvConfig();
+  if (!kv) return [];
+
+  try {
+    const fetchInit =
+      typeof revalidate === "number"
+        ? {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${kv.token}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify([["HVALS", REDIS_DYNAMIC_TRANSCRIPTS_KEY]]),
+            next: { revalidate },
+          }
+        : {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${kv.token}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify([["HVALS", REDIS_DYNAMIC_TRANSCRIPTS_KEY]]),
+            cache: "no-store",
+          };
+    const res = await fetch(`${kv.url}/pipeline`, fetchInit);
+    if (!res.ok) return dynamicTranscriptsCache || [];
+    const data = await res.json();
+    const rawArr = Array.isArray(data?.[0]?.result) ? data[0].result : [];
+    const parsed = [];
+    for (const item of rawArr) {
+      try {
+        const ep = typeof item === "string" ? JSON.parse(item) : item;
+        if (ep?.slug && Array.isArray(ep?.chunks)) parsed.push(ep);
+      } catch {
+        // ignore malformed entry
+      }
+    }
+    dynamicTranscriptsCache = parsed;
+    dynamicTranscriptsFetchedAt = Date.now();
+    return parsed;
+  } catch (e) {
+    console.warn("[bfeStore] Failed reading dynamic transcripts from KV:", e?.message);
+    return dynamicTranscriptsCache || [];
+  }
+}
+
+export async function saveDynamicTranscriptToKv(slug, record) {
+  const kv = getKvConfig();
+  if (!kv || !slug || !record) return false;
+  try {
+    const res = await fetch(`${kv.url}/pipeline`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${kv.token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify([
+        ["HSET", REDIS_DYNAMIC_TRANSCRIPTS_KEY, slug, JSON.stringify(record)],
+      ]),
+      cache: "no-store",
+    });
+    dynamicTranscriptsCache = null;
+    dynamicTranscriptsFetchedAt = 0;
+    return res.ok;
+  } catch (e) {
+    console.error("[bfeStore] Failed saving dynamic transcript to KV:", e?.message);
+    return false;
+  }
 }
 
 export async function forwardToGoogleSheetWebhook(eventType, payload) {
@@ -646,6 +811,11 @@ export function getMergedEpisodeDataWithState(epNum, state) {
       guests: merged.guests,
       fifthSeatAvg: merged.fifthSeatAvg,
     });
+  }
+
+  const ageOverride = state.ageGameOverrides?.[String(epNum)] || null;
+  if (ageOverride) {
+    merged.ageGameOverride = ageOverride;
   }
 
   return merged;

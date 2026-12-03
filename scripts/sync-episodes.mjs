@@ -10,6 +10,7 @@ import dns from "node:dns";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import zlib from "node:zlib";
 import { XMLParser } from "fast-xml-parser";
@@ -28,7 +29,7 @@ try {
   // ignore
 }
 
-const ROOT = process.cwd();
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ENV_LOCAL = path.join(ROOT, ".env.local");
 const CORPUS_GZ = path.join(ROOT, "src/data/transcriptCorpus.json.gz");
 const SYNCED_DIR = path.join(ROOT, "src/data/synced-transcripts");
@@ -370,6 +371,8 @@ async function transcribeWithLocalMetalWhisper(buf, slug) {
         "-l",
         "en",
         "-nt",
+        "-mc",
+        "0",
         "-otxt",
         "-of",
         outPrefix,

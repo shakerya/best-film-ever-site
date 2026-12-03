@@ -7,6 +7,7 @@ import {
   PHONETIC_PHRASE_REPLACEMENTS,
   PHONETIC_TOKEN_ALIASES,
 } from "@/lib/bfeRoster";
+import { readDynamicTranscriptsFromKv, readBfeState } from "@/lib/bfeStore";
 
 const CORPUS_GZ_PATH = path.join(process.cwd(), "src/data/transcriptCorpus.json.gz");
 const STATS_JSON_PATH = path.join(process.cwd(), "src/data/transcriptStats.json");
@@ -46,14 +47,43 @@ let cachedSyncedCount = -1;
 let cachedStats = null;
 let cachedStatsSyncedCount = -1;
 let cachedCatalogMatchers = null;
+let dynamicCloudEpisodes = [];
+let dynamicCatalogOverrides = {};
+
+export async function ensureDynamicTranscriptsLoaded({ revalidate } = {}) {
+  try {
+    const [cloudEps, state] = await Promise.all([
+      readDynamicTranscriptsFromKv({ revalidate }),
+      readBfeState({ revalidate }).catch(() => null),
+    ]);
+    const prevCount = dynamicCloudEpisodes.length;
+    const nextArr = Array.isArray(cloudEps) ? cloudEps : [];
+    const nextOverrides = state?.episodeOverrides || {};
+    if (
+      nextArr.length !== prevCount ||
+      Object.keys(nextOverrides).length !== Object.keys(dynamicCatalogOverrides).length
+    ) {
+      dynamicCloudEpisodes = nextArr;
+      dynamicCatalogOverrides = nextOverrides;
+      cachedIndex = null;
+      cachedStats = null;
+      cachedCatalogMatchers = null;
+    }
+  } catch {
+    // non-fatal
+  }
+}
 
 function getSyncedFileCount() {
+  let fsCount = 0;
   try {
-    if (!fs.existsSync(EXTRA_TRANSCRIPTS_DIR)) return 0;
-    return fs.readdirSync(EXTRA_TRANSCRIPTS_DIR).filter((f) => f.endsWith(".json")).length;
+    if (fs.existsSync(EXTRA_TRANSCRIPTS_DIR)) {
+      fsCount = fs.readdirSync(EXTRA_TRANSCRIPTS_DIR).filter((f) => f.endsWith(".json")).length;
+    }
   } catch {
-    return 0;
+    fsCount = 0;
   }
+  return fsCount + dynamicCloudEpisodes.length * 1000;
 }
 
 function normTitle(str) {
@@ -72,10 +102,25 @@ function escapeRegex(s) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+function getCombinedCatalogMap() {
+  const combined = { ...(episodeTmdbMap || {}) };
+  for (const [k, ov] of Object.entries(dynamicCatalogOverrides || {})) {
+    if (!combined[k] && (ov?.filmTitle || ov?.title)) {
+      combined[k] = {
+        epNum: Number(k),
+        title: ov.filmTitle || ov.title,
+        year: ov.year || "",
+        tmdbId: ov.tmdbId || null,
+      };
+    }
+  }
+  return combined;
+}
+
 function getCatalogMatchers() {
   if (cachedCatalogMatchers) return cachedCatalogMatchers;
   const list = [];
-  for (const [epKey, item] of Object.entries(episodeTmdbMap || {})) {
+  for (const [epKey, item] of Object.entries(getCombinedCatalogMap())) {
     const epNum = Number(epKey);
     const title = String(item?.title || "").trim();
     if (!epNum || !title) continue;
@@ -114,11 +159,12 @@ export function detectCatalogEpisodesInText(rawText, { maxMatches = 3 } = {}) {
   const matched = new Map();
 
   // 1) Explicit episode numbers ("ep 113", "episode 358", "#83")
+  const combinedMap = getCombinedCatalogMap();
   const epRegex = /\b(?:episode|ep\.?)\s*(\d{1,3})\b|#(\d{1,3})\b/gi;
   let m;
   while ((m = epRegex.exec(raw)) !== null) {
     const num = Number(m[1] || m[2]);
-    const entry = episodeTmdbMap[String(num)];
+    const entry = combinedMap[String(num)];
     if (num && entry) {
       matched.set(num, { epNum: num, title: entry.title, year: entry.year || "" });
     }
@@ -174,22 +220,42 @@ function readAllTranscriptEpisodesRaw() {
     episodes = Array.isArray(parsed?.episodes) ? parsed.episodes : [];
   }
 
+  const existingSlugs = new Set(episodes.map((e) => e.slug));
+  const existingEpNums = new Set(episodes.map((e) => e.epNum).filter(Boolean));
+
   // Merge any newly synced/backfilled transcripts written by scripts/sync-episodes.mjs
   if (fs.existsSync(EXTRA_TRANSCRIPTS_DIR)) {
-    const existingSlugs = new Set(episodes.map((e) => e.slug));
     for (const file of fs.readdirSync(EXTRA_TRANSCRIPTS_DIR)) {
       if (!file.endsWith(".json")) continue;
       try {
         const extraEp = JSON.parse(
           fs.readFileSync(path.join(EXTRA_TRANSCRIPTS_DIR, file), "utf-8")
         );
-        if (extraEp?.slug && !existingSlugs.has(extraEp.slug)) {
+        if (
+          extraEp?.slug &&
+          !existingSlugs.has(extraEp.slug) &&
+          !(extraEp.epNum && existingEpNums.has(Number(extraEp.epNum)))
+        ) {
           episodes.push(extraEp);
           existingSlugs.add(extraEp.slug);
+          if (extraEp.epNum) existingEpNums.add(Number(extraEp.epNum));
         }
       } catch {
         // ignore malformed file
       }
+    }
+  }
+
+  // Merge cloud-synced dynamic transcripts from Upstash Redis (for episodes released after build)
+  for (const cloudEp of dynamicCloudEpisodes) {
+    if (
+      cloudEp?.slug &&
+      !existingSlugs.has(cloudEp.slug) &&
+      !(cloudEp.epNum && existingEpNums.has(Number(cloudEp.epNum)))
+    ) {
+      episodes.push(cloudEp);
+      existingSlugs.add(cloudEp.slug);
+      if (cloudEp.epNum) existingEpNums.add(Number(cloudEp.epNum));
     }
   }
   return episodes;
@@ -375,7 +441,7 @@ export function getArchiveStats() {
 
 export function getCatalogSummaryForPrompt() {
   const idx = loadCorpus();
-  const entries = Object.entries(episodeTmdbMap || {})
+  const entries = Object.entries(getCombinedCatalogMap())
     .map(([k, v]) => ({ epNum: Number(k), title: v.title, year: v.year || "" }))
     .sort((a, b) => b.epNum - a.epNum);
 

@@ -22,9 +22,9 @@ export default async function Image() {
   const state = await readBfeState();
   const active =
     state.schedule.find((s) => s.status === "open") || state.schedule[0] || {
-      title: "Little Shop of Horrors",
-      year: "1986",
-      tmdbId: 10776,
+      title: "Everybody Wants Some!!",
+      year: "2016",
+      tmdbId: 295699,
       pickNote: "Best Film Ever Podcast",
     };
 

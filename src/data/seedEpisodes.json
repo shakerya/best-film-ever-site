@@ -12091,6 +12091,54 @@
     ],
     "combinedScore": 7,
     "randomWord": "Cannonball",
-    "pickNote": "2002 • Martin Scorsese"
+    "pickNote": "2002 • Martin Scorsese",
+    "gifWinner": "Shai Bergerfroind (My Little Pony cannonball GIF)"
+  },
+  "359": {
+    "epNum": 359,
+    "title": "Episode 359 - Little Shop of Horrors (with The Bride: Musical Director Amy)",
+    "slug": "episode-359-little-shop-of-horrors-with-the-bride-musical-director-amy",
+    "wordCount": 36101,
+    "hasTranscript": true,
+    "filmTitle": "Little Shop of Horrors",
+    "tmdbId": 10776,
+    "hosts": {
+      "ian": 8.5,
+      "liam": 8,
+      "megan": 9
+    },
+    "guests": [
+      {
+        "name": "Amy",
+        "score": 9
+      }
+    ],
+    "fifthSeatAvg": 7.5,
+    "fifthSeatCount": 4,
+    "fifthSeatVoters": [
+      {
+        "name": "Juleen",
+        "score": 8,
+        "quote": "Rick Moranis was so good in this. I'm glad they changed the ending to where they survive — in the director's cut and the musical they both die and I didn't really like that fate for them."
+      },
+      {
+        "name": "Dwayne Smith",
+        "score": 8,
+        "quote": "It's a musical, so surprisingly I love it — the humor, the songs, the whole crazy spectacle of it, and a great 80s cast (Rick Moranis, Steve Martin, John Candy, Bill Murray)."
+      },
+      {
+        "name": "Richard",
+        "score": 8,
+        "quote": "No thoughts — eight out of ten."
+      },
+      {
+        "name": "Aashrey",
+        "score": 6,
+        "quote": "Just all right. I thought Audrey II was a lot more interesting than Audrey I. The movie overall felt a little pointless."
+      }
+    ],
+    "combinedScore": 8.4,
+    "randomWord": "Iconic",
+    "pickNote": "40th Anniversary Musical • with Musical Director Amy"
   }
 }

@@ -225,7 +225,12 @@ export default async function EpisodePage({ params }) {
         revalidate: 86400,
         minScore: 55,
       });
-      if (resolved?.movieId) bundle = await getMovieBundle(resolved.movieId, { epNum });
+      if (resolved?.movieId) {
+        bundle = await getMovieBundle(resolved.movieId, {
+          epNum,
+          ageGameOverride: bfeScorecard?.ageGameOverride || null,
+        });
+      }
     } catch (e) {
       console.error("[TMDB] lookup failed:", e);
       resolved = null;

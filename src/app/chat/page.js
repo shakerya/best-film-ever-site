@@ -1,5 +1,5 @@
 // src/app/chat/page.js
-import { getArchiveStats } from "@/lib/transcriptSearch";
+import { getArchiveStats, ensureDynamicTranscriptsLoaded } from "@/lib/transcriptSearch";
 import ArchiveChatClient from "@/components/ArchiveChatClient";
 
 export const revalidate = 3600;
@@ -9,7 +9,8 @@ export const metadata = {
   robots: { index: false, follow: false },
 };
 
-export default function ArchiveChatPage() {
+export default async function ArchiveChatPage() {
+  await ensureDynamicTranscriptsLoaded({ revalidate: 3600 });
   const stats = getArchiveStats();
   const hasLlmKey = Boolean(
     process.env.GEMINI_API_KEY || process.env.GROQ_API_KEY || process.env.OPENAI_API_KEY

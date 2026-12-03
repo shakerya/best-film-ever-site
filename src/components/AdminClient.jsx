@@ -18,6 +18,8 @@ export default function AdminClient() {
   const [tab, setTab] = useState("tweets"); // tweets | broadcast | schedule
   const [selectedFilmId, setSelectedFilmId] = useState("");
   const [copiedKey, setCopiedKey] = useState("");
+  const [syncingRss, setSyncingRss] = useState(false);
+  const [syncStatusMsg, setSyncStatusMsg] = useState("");
 
   const [calcHosts, setCalcHosts] = useState({ ian: "", liam: "", megan: "", kevin: "", guest: "" });
 
@@ -366,6 +368,46 @@ export default function AdminClient() {
               >
                 Google Sheet Backup ↗
               </a>
+            ) : null}
+            <button
+              type="button"
+              disabled={syncingRss}
+              onClick={async () => {
+                setSyncingRss(true);
+                setSyncStatusMsg("Syncing RSS & transcribing new episode…");
+                try {
+                  const res = await fetch("/api/admin", {
+                    method: "POST",
+                    headers: {
+                      "Content-Type": "application/json",
+                      "x-bfe-passcode": passcode,
+                    },
+                    body: JSON.stringify({ action: "sync_latest_rss" }),
+                  });
+                  const j = await res.json();
+                  if (!res.ok || !j?.ok) {
+                    setSyncStatusMsg(j?.error || "Sync failed");
+                  } else if (j.upToDate) {
+                    setSyncStatusMsg("Already up to date ✓");
+                  } else {
+                    const epLabel = j.processed?.[0]?.epNum
+                      ? `Synced Ep ${j.processed[0].epNum} ✓`
+                      : "Synced latest audio ✓";
+                    setSyncStatusMsg(epLabel);
+                    await loadAdminData(passcode);
+                  }
+                } catch (err) {
+                  setSyncStatusMsg(err?.message || "Sync error");
+                } finally {
+                  setSyncingRss(false);
+                }
+              }}
+              className="rounded-full bg-amber-300/10 px-3 py-1 text-amber-300 hover:bg-amber-300/20 ring-1 ring-amber-300/25 disabled:opacity-50 transition"
+            >
+              {syncingRss ? "Syncing RSS…" : "Sync Latest RSS ↻"}
+            </button>
+            {syncStatusMsg ? (
+              <span className="text-[11px] text-emerald-300">{syncStatusMsg}</span>
             ) : null}
           </div>
         </div>

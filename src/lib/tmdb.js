@@ -100,7 +100,7 @@ export async function getMovieImages(movieId) {
   );
 }
 
-export async function getMovieBundle(movieId, { epNum = null } = {}) {
+export async function getMovieBundle(movieId, { epNum = null, ageGameOverride = null } = {}) {
   const [details, credits, images] = await Promise.all([
     getMovieDetails(movieId),
     getMovieCredits(movieId),
@@ -110,7 +110,7 @@ export async function getMovieBundle(movieId, { epNum = null } = {}) {
   const director = pickDirector(credits?.crew || []);
   const cast = topCast(credits?.cast || [], 12);
 
-  const precomputedAge = epNum ? episodeAgeGameMap[String(epNum)] : null;
+  const precomputedAge = ageGameOverride || (epNum ? episodeAgeGameMap[String(epNum)] : null);
   let ageGameCast = [];
   let ageGameOnAirMatched = false;
 
@@ -186,7 +186,7 @@ export async function getPersonDetailsCached(personId) {
   );
 }
 
-function calculateAgeAtRelease(birthdayIso, releaseDateIso) {
+export function calculateAgeAtRelease(birthdayIso, releaseDateIso) {
   if (!birthdayIso || !releaseDateIso) return null;
   const b = new Date(birthdayIso);
   const r = new Date(releaseDateIso);

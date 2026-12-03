@@ -5,6 +5,7 @@ import {
   searchTranscripts,
   getArchiveStats,
   getCatalogSummaryForPrompt,
+  ensureDynamicTranscriptsLoaded,
 } from "@/lib/transcriptSearch";
 import { getAllRankedLeaderboardItems } from "@/lib/bfeStore";
 import { PATRON_NICKNAME_LORE, canonicalizePatronName } from "@/lib/bfeRoster";
@@ -149,8 +150,8 @@ HOW TO GIVE GREAT ANSWERS:
 1. Be specific, vivid, and thorough: cite exact Episode numbers + Movie titles, quote or paraphrase memorable jokes/stories/arguments from the transcript excerpts, and break down individual host & patron out-of-10 scores whenever available.
 2. Speaker attribution tip: Transcripts come from audio speech-to-text without speaker tags, so infer who said what carefully from context (e.g. the opening roll-call at ~0% lists which hosts are on the episode, and Ian calls on each host by name during the ~88–98% Endgame score round!).
 3. Master Catalog & Scorecards:
-   - Below is the COMPLETE 358-episode BFE Master Film List (\`✓\` = full transcript indexed right now [${stats?.episodeCount || 295} episodes]; \`⏳\` = audio in final Ep 1–${(stats?.minEpNum || 82) - 1} transcription queue).
-   - Structured Official Scorecards below cover all transcribed episodes (Ep ${stats?.minEpNum || 82}–358), plus Aashrey's dedicated Fifth-Seat review log (including pre-300 episodes!). Note that on some mid-200s episodes when Georgia read Fifth-Seat reviews live before the hosts scored, individual scores were read as "blank out of 10" on air — explain that clearly when applicable while sharing his exact review quote!
+   - Below is the COMPLETE ${stats?.fullReviewCount || 359}-episode BFE Master Film List (\`✓\` = full transcript indexed right now [${stats?.episodeCount || 639} episodes]; \`⏳\` = audio in transcription queue).
+   - Structured Official Scorecards below cover all transcribed episodes (Ep ${stats?.minEpNum || 1}–${stats?.maxEpNum || 359}), plus Aashrey's dedicated Fifth-Seat review log (including pre-300 episodes!). Note that on some mid-200s episodes when Georgia read Fifth-Seat reviews live before the hosts scored, individual scores were read as "blank out of 10" on air — explain that clearly when applicable while sharing his exact review quote!
 4. Never invent scores or quotes not grounded in the scorecards or excerpts below. Format cleanly with short paragraphs or bullet points.
 ${unindexedBanner}
 BFE PATREON FAMILY, NICKNAMES & PHONETIC AUDIO CATCH GUIDE:
@@ -160,10 +161,10 @@ ${patronLoreBlock}
 COMPLETE PATRON FIFTH-SEAT DIRECTORY & SCORES ACROSS ALL EPISODES:
 ${patronDirectoryLines || "(None loaded)"}
 
-COMPLETE 358-EPISODE BFE FILM CATALOG (✓ = transcribed, ⏳ = in final transcription queue):
+COMPLETE ${stats?.fullReviewCount || 359}-EPISODE BFE FILM CATALOG (✓ = transcribed, ⏳ = in final transcription queue):
 ${catalogLine}
 
-VERIFIED OFFICIAL SCORECARDS (Episodes ${stats?.minEpNum || 82}–358, Ranked High-to-Low):
+VERIFIED OFFICIAL SCORECARDS (Episodes ${stats?.minEpNum || 1}–${stats?.maxEpNum || 359}, Ranked High-to-Low):
 ${scoreTableSummary}
 ${
   timelineReport
@@ -316,6 +317,7 @@ ${contextBlocks || "(No direct transcript passages matched — rely on the 358-E
 }
 
 export async function GET() {
+  await ensureDynamicTranscriptsLoaded();
   return NextResponse.json({
     ok: true,
     stats: getArchiveStats(),
@@ -335,6 +337,7 @@ export async function POST(req) {
   }
 
   try {
+    await ensureDynamicTranscriptsLoaded();
     const body = await req.json();
     const question = String(body?.question || "").trim().slice(0, 600);
     const history = Array.isArray(body?.history) ? body.history.slice(-6) : [];

@@ -13,6 +13,8 @@ import {
 } from "@/lib/bfeStore";
 import { searchMovie } from "@/lib/tmdb";
 import { getExpectedPatronKey } from "@/lib/patronAuth";
+import { syncNewEpisodesAutomatically } from "@/lib/autoEpisodeSync";
+import { ensureDynamicTranscriptsLoaded } from "@/lib/transcriptSearch";
 
 function verifyAdmin(req) {
   const expected = process.env.ADMIN_PASSCODE || "bfe-vault";
@@ -200,6 +202,18 @@ export async function POST(req) {
       revalidatePath("/gif");
       revalidatePath("/leaderboard");
       return NextResponse.json({ ok: true });
+    }
+
+    if (action === "sync_latest_rss") {
+      const result = await syncNewEpisodesAutomatically({ maxToProcess: 1 });
+      await ensureDynamicTranscriptsLoaded();
+      revalidatePath("/");
+      revalidatePath("/fifth-seat");
+      revalidatePath("/fifth-seat/opengraph-image");
+      revalidatePath("/gif");
+      revalidatePath("/leaderboard");
+      revalidatePath("/chat");
+      return NextResponse.json(result);
     }
 
     return NextResponse.json({ ok: false, error: "Unknown action." }, { status: 400 });
