@@ -270,7 +270,7 @@ async function transcribeSingleMp3SliceWithGemini(sliceBuf, displayName, geminiK
 export async function transcribeMp3ViaGemini(buf, slug, geminiKey) {
   const slices = sliceMp3OnFrameBoundaries(buf, 44 * 1024 * 1024);
   const results = new Array(slices.length);
-  const concurrency = 2;
+  const concurrency = 4;
 
   for (let i = 0; i < slices.length; i += concurrency) {
     const batch = slices.slice(i, i + concurrency);
@@ -287,6 +287,67 @@ export async function transcribeMp3ViaGemini(buf, slug, geminiKey) {
   }
 
   return results.join("\n");
+}
+
+async function fetchAndTranscribeMp3ViaGemini(audioUrl, slug, geminiKey) {
+  // Probe Content-Length via HEAD so 170MB 3-hour episodes stream in 4 parallel HTTP Range slices
+  let totalBytes = 0;
+  let supportsRanges = false;
+  try {
+    const headRes = await fetchWithRetry(audioUrl, { method: "HEAD" }, { retries: 2, timeoutMs: 20000 });
+    if (headRes.ok) {
+      totalBytes = Number(headRes.headers.get("content-length") || 0);
+      supportsRanges =
+        String(headRes.headers.get("accept-ranges") || "").toLowerCase().includes("bytes") &&
+        totalBytes > 48 * 1024 * 1024;
+    }
+  } catch {
+    // fall back to single GET
+  }
+
+  if (supportsRanges && totalBytes > 0) {
+    const numSlices = Math.min(5, Math.max(2, Math.ceil(totalBytes / (42 * 1024 * 1024))));
+    const step = Math.floor(totalBytes / numSlices);
+    const ranges = [];
+    for (let i = 0; i < numSlices; i++) {
+      const start = i * step;
+      const end = i === numSlices - 1 ? totalBytes - 1 : (i + 1) * step - 1;
+      ranges.push({ idx: i, start, end });
+    }
+
+    const parts = await Promise.all(
+      ranges.map(async ({ idx, start, end }) => {
+        const r = await fetchWithRetry(
+          audioUrl,
+          { headers: { Range: `bytes=${start}-${end}` } },
+          { retries: 3, timeoutMs: 120000 }
+        );
+        if (!r.ok && r.status !== 206) {
+          throw new Error(`Range download slice ${idx + 1} failed: HTTP ${r.status}`);
+        }
+        let sliceBuf = Buffer.from(await r.arrayBuffer());
+        if (idx > 0) {
+          const syncOff = findMp3FrameSync(sliceBuf, 0);
+          if (syncOff > 0 && syncOff < sliceBuf.length) {
+            sliceBuf = sliceBuf.subarray(syncOff);
+          }
+        }
+        return transcribeSingleMp3SliceWithGemini(
+          sliceBuf,
+          `${slug.slice(0, 36)}_p${idx + 1}`,
+          geminiKey
+        );
+      })
+    );
+    return parts.join("\n");
+  }
+
+  const audioRes = await fetchWithRetry(audioUrl, {}, { retries: 3, timeoutMs: 180000 });
+  if (!audioRes.ok) {
+    throw new Error(`Failed downloading audio: HTTP ${audioRes.status}`);
+  }
+  const mp3Buf = Buffer.from(await audioRes.arrayBuffer());
+  return transcribeMp3ViaGemini(mp3Buf, slug, geminiKey);
 }
 
 export async function extractEpisodeStructuredIntel({ ep, epNum, transcriptText, geminiKey }) {
@@ -575,12 +636,17 @@ export async function applyExtractedEpisodeToBfeState({
         draft.ageGameOverrides[String(epNum)] = ageGameEntry;
       }
 
-      // 1) Close current episode's schedule item & merge read-on-air Fifth-Seat reviews
+      // 1) Only rotate live schedule & GIF rounds if this episode is the newest episode (>= max in schedule)
       draft.schedule = Array.isArray(draft.schedule) ? draft.schedule : [];
       draft.fifthSeats = draft.fifthSeats || {};
+      const maxExistingSchedEp = draft.schedule.reduce(
+        (mx, s) => Math.max(mx, Number(s.episodeNum) || 0),
+        0
+      );
+      const isLatestRelease = epNum >= maxExistingSchedEp;
 
       let currentSched = draft.schedule.find((s) => Number(s.episodeNum) === Number(epNum));
-      if (!currentSched) {
+      if (!currentSched && isLatestRelease) {
         const epYmd = ep.isoDate ? ep.isoDate.slice(0, 10) : new Date().toISOString().slice(0, 10);
         currentSched = {
           id: `ep-${epNum}-${makeSlugSimple(filmTitle).slice(0, 24)}`,
@@ -595,42 +661,44 @@ export async function applyExtractedEpisodeToBfeState({
           status: "closed",
         };
         draft.schedule.unshift(currentSched);
-      } else {
+      } else if (currentSched) {
         currentSched.status = "closed";
         if (tmdbId && !currentSched.tmdbId) currentSched.tmdbId = tmdbId;
       }
 
-      const existingFifth = Array.isArray(draft.fifthSeats[currentSched.id])
-        ? draft.fifthSeats[currentSched.id]
-        : [];
-      for (const e of existingFifth) {
-        e.readOnAir = true;
+      if (currentSched) {
+        const existingFifth = Array.isArray(draft.fifthSeats[currentSched.id])
+          ? draft.fifthSeats[currentSched.id]
+          : [];
+        for (const e of existingFifth) {
+          e.readOnAir = true;
+        }
+        const existingNames = new Set(
+          existingFifth.map((e) => canonicalizePatronName(e.name, { epNum }).toLowerCase())
+        );
+        for (let i = 0; i < cleanFifthVoters.length; i++) {
+          const v = cleanFifthVoters[i];
+          const key = canonicalizePatronName(v.name, { epNum }).toLowerCase();
+          if (!key || existingNames.has(key)) continue;
+          existingNames.add(key);
+          existingFifth.push({
+            id: `auto-5th-${epNum}-${i + 1}`,
+            name: v.name,
+            score: v.score,
+            thoughts: v.quote,
+            hostQuestion: "",
+            source: "transcript_verified",
+            readOnAir: true,
+            createdAt: ep.isoDate || new Date().toISOString(),
+          });
+        }
+        draft.fifthSeats[currentSched.id] = existingFifth;
       }
-      const existingNames = new Set(
-        existingFifth.map((e) => canonicalizePatronName(e.name, { epNum }).toLowerCase())
-      );
-      for (let i = 0; i < cleanFifthVoters.length; i++) {
-        const v = cleanFifthVoters[i];
-        const key = canonicalizePatronName(v.name, { epNum }).toLowerCase();
-        if (!key || existingNames.has(key)) continue;
-        existingNames.add(key);
-        existingFifth.push({
-          id: `auto-5th-${epNum}-${i + 1}`,
-          name: v.name,
-          score: v.score,
-          thoughts: v.quote,
-          hostQuestion: "",
-          source: "transcript_verified",
-          readOnAir: true,
-          createdAt: ep.isoDate || new Date().toISOString(),
-        });
-      }
-      draft.fifthSeats[currentSched.id] = existingFifth;
 
-      // 2) Open NEXT week's announced film (Episode epNum + 1) on /fifth-seat & #BFEPoll
+      // 2) Open NEXT week's announced film (Episode epNum + 1) ONLY when processing the latest episode
       const nextTitle = String(intel?.nextEpisode?.title || "").trim();
       const nextEpNum = Number(intel?.nextEpisode?.episodeNum || epNum + 1);
-      if (nextTitle) {
+      if (isLatestRelease && nextTitle && nextEpNum === epNum + 1) {
         const alreadyHasNext = draft.schedule.some((s) => Number(s.episodeNum) === nextEpNum);
         if (!alreadyHasNext) {
           for (const s of draft.schedule) {
@@ -656,41 +724,48 @@ export async function applyExtractedEpisodeToBfeState({
         }
       }
 
-      // 3) Rotate #BFERandomWord GIF of the Week round
+      // 3) Rotate #BFERandomWord GIF of the Week round ONLY when processing the latest episode
       draft.gifRounds = Array.isArray(draft.gifRounds) ? draft.gifRounds : [];
-      const prevWinnerRaw = String(intel?.previousGifWinnerName || "").trim();
-      for (const r of draft.gifRounds) {
-        if (Number(r.epNum) < epNum && r.status === "open") {
-          r.status = "closed";
-          if (!r.winnerEntryId && prevWinnerRaw && Array.isArray(r.entries) && r.entries.length > 0) {
-            const targetWinner = canonicalizePatronName(prevWinnerRaw, { epNum }).toLowerCase();
-            const found = r.entries.find(
-              (ent) =>
-                canonicalizePatronName(ent.name, { epNum }).toLowerCase().includes(targetWinner) ||
-                String(ent.name || "")
-                  .toLowerCase()
-                  .includes(prevWinnerRaw.toLowerCase())
-            );
-            if (found) r.winnerEntryId = found.id;
+      if (isLatestRelease) {
+        const prevWinnerRaw = String(intel?.previousGifWinnerName || "").trim();
+        for (const r of draft.gifRounds) {
+          if (Number(r.epNum) < epNum && r.status === "open") {
+            r.status = "closed";
+            if (
+              !r.winnerEntryId &&
+              prevWinnerRaw &&
+              Array.isArray(r.entries) &&
+              r.entries.length > 0
+            ) {
+              const targetWinner = canonicalizePatronName(prevWinnerRaw, { epNum }).toLowerCase();
+              const found = r.entries.find(
+                (ent) =>
+                  canonicalizePatronName(ent.name, { epNum }).toLowerCase().includes(targetWinner) ||
+                  String(ent.name || "")
+                    .toLowerCase()
+                    .includes(prevWinnerRaw.toLowerCase())
+              );
+              if (found) r.winnerEntryId = found.id;
+            }
           }
         }
-      }
 
-      if (randomWord && !draft.gifRounds.some((r) => Number(r.epNum) === epNum)) {
-        const nextEpDate = addDaysIsoDate(ep.isoDate || new Date().toISOString(), 7);
-        draft.gifRounds.unshift({
-          id: `ep-${epNum}-${makeSlugSimple(randomWord).slice(0, 24)}`,
-          epNum,
-          filmTitle,
-          randomWord,
-          hint:
-            String(intel?.randomWordHint || "").trim() ||
-            `Secret Endgame word from Episode ${epNum} (${filmTitle}).`,
-          closesIso: nextSundayCutoffIso(nextEpDate),
-          status: "open",
-          winnerEntryId: null,
-          entries: [],
-        });
+        if (randomWord && !draft.gifRounds.some((r) => Number(r.epNum) === epNum)) {
+          const nextEpDate = addDaysIsoDate(ep.isoDate || new Date().toISOString(), 7);
+          draft.gifRounds.unshift({
+            id: `ep-${epNum}-${makeSlugSimple(randomWord).slice(0, 24)}`,
+            epNum,
+            filmTitle,
+            randomWord,
+            hint:
+              String(intel?.randomWordHint || "").trim() ||
+              `Secret Endgame word from Episode ${epNum} (${filmTitle}).`,
+            closesIso: nextSundayCutoffIso(nextEpDate),
+            status: "open",
+            winnerEntryId: null,
+            entries: [],
+          });
+        }
       }
 
       return draft;
@@ -724,19 +799,25 @@ export async function syncNewEpisodesAutomatically({ maxToProcess = 1 } = {}) {
     return false;
   };
 
-  // Prioritize unprocessed Full Movie Reviews first, then Bonus Extras
+  // ONLY auto-sync recent episodes published within the last 21 days (prevents ancient unscored 2020-2021 specials from hijacking the live schedule!)
+  const LOOKBACK_MS = 21 * 86400 * 1000;
+  const nowMs = Date.now();
+  const dynamicBySlug = new Map(dynamicTranscripts.map((e) => [e.slug, e]));
   const missingFull = [];
   const missingExtras = [];
 
   for (const ep of rssEpisodes) {
     if (!ep.audioUrl) continue;
+    const pubMs = ep.isoDate ? Date.parse(ep.isoDate) : Date.parse(ep.pubDate || "");
+    if (!Number.isFinite(pubMs) || nowMs - pubMs > LOOKBACK_MS) continue;
+
     const epNum = getEpisodeNumberIfFullReview(ep.title);
     const hasTx = isTranscriptIndexed(ep);
     const hasScorecard =
       epNum !== null &&
       Boolean(seedEpisodes[String(epNum)] || state?.episodeOverrides?.[String(epNum)]);
 
-    if (epNum !== null && (!hasTx || !hasScorecard)) {
+    if (epNum !== null && epNum >= 360 && (!hasTx || !hasScorecard)) {
       missingFull.push({ ep, epNum, hasTx, hasScorecard });
     } else if (epNum === null && !hasTx) {
       missingExtras.push({ ep, epNum: null, hasTx: false, hasScorecard: true });
@@ -758,29 +839,26 @@ export async function syncNewEpisodesAutomatically({ maxToProcess = 1 } = {}) {
   for (const item of queue) {
     const { ep, epNum } = item;
     let transcriptText = "";
-    let record = null;
+    let record = dynamicBySlug.get(ep.slug) || null;
 
-    // Download & transcribe audio if not yet transcribed
-    const audioRes = await fetchWithRetry(ep.audioUrl, {}, { retries: 3, timeoutMs: 240000 });
-    if (!audioRes.ok) {
-      throw new Error(`Failed downloading audio for ${ep.title}: HTTP ${audioRes.status}`);
+    if (record?.chunks?.length) {
+      transcriptText = record.chunks.map((c) => c.t || "").join("\n");
+    } else {
+      transcriptText = await fetchAndTranscribeMp3ViaGemini(ep.audioUrl, ep.slug, geminiKey);
+      const words = transcriptText.split(/\s+/).filter(Boolean).length;
+      record = {
+        epNum,
+        isFull: epNum !== null,
+        title: ep.title,
+        slug: ep.slug,
+        pubDate: ep.pubDate,
+        audioUrl: ep.audioUrl,
+        words,
+        chunks: chunkTranscript(transcriptText),
+      };
+      await saveDynamicTranscriptToKv(ep.slug, record);
     }
-    const mp3Buf = Buffer.from(await audioRes.arrayBuffer());
-    transcriptText = await transcribeMp3ViaGemini(mp3Buf, ep.slug, geminiKey);
-    const words = transcriptText.split(/\s+/).filter(Boolean).length;
-
-    record = {
-      epNum,
-      isFull: epNum !== null,
-      title: ep.title,
-      slug: ep.slug,
-      pubDate: ep.pubDate,
-      audioUrl: ep.audioUrl,
-      words,
-      chunks: chunkTranscript(transcriptText),
-    };
-
-    await saveDynamicTranscriptToKv(ep.slug, record);
+    const words = record.words || transcriptText.split(/\s+/).filter(Boolean).length;
 
     let extractedEpisode = null;
     if (epNum !== null) {

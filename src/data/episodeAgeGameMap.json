@@ -14633,5 +14633,38 @@
         "ageAtRelease": 36
       }
     ]
+  },
+  "360": {
+    "onAirMatched": true,
+    "cast": [
+      {
+        "id": 1224115,
+        "name": "Blake Jenner",
+        "character": "Jake Bradford",
+        "profilePath": "/kszxYaWRtBaaRueetSb6SJiiNBt.jpg",
+        "ageAtRelease": 23
+      },
+      {
+        "id": 1059597,
+        "name": "Zoey Deutch",
+        "character": "Beverly",
+        "profilePath": "/cU124pdfKA84tDvoapECkJ57rR2.jpg",
+        "ageAtRelease": 21
+      },
+      {
+        "id": 83271,
+        "name": "Glen Powell",
+        "character": "Finnegan",
+        "profilePath": "/7eG0GB1GY3RXI7Tg3GoKrLO9mPW.jpg",
+        "ageAtRelease": 27
+      },
+      {
+        "id": 986808,
+        "name": "Wyatt Russell",
+        "character": "Charlie Willoughby",
+        "profilePath": "/zIldBzXdBWskPZB7x35G2hYEVDo.jpg",
+        "ageAtRelease": 29
+      }
+    ]
   }
 }

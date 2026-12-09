@@ -12139,6 +12139,38 @@
     ],
     "combinedScore": 8.4,
     "randomWord": "Iconic",
-    "pickNote": "40th Anniversary Musical • with Musical Director Amy"
+    "pickNote": "40th Anniversary Musical • with Musical Director Amy",
+    "gifWinner": "James DeGuzman (Iconic GIF)"
+  },
+  "360": {
+    "epNum": 360,
+    "title": "Episode 360 - Everybody Wants Some!!",
+    "slug": "episode-360-everybody-wants-some",
+    "wordCount": 32456,
+    "hasTranscript": true,
+    "filmTitle": "Everybody Wants Some!!",
+    "tmdbId": 295699,
+    "hosts": {
+      "ian": 5.5,
+      "megan": 5.5
+    },
+    "guests": [
+      {
+        "name": "James DeGuzman",
+        "score": 7.5
+      }
+    ],
+    "fifthSeatAvg": 7,
+    "fifthSeatCount": 1,
+    "fifthSeatVoters": [
+      {
+        "name": "Aashrey",
+        "score": 7,
+        "quote": "Plotless, but the good kind of plotless — very watchable, full of nostalgia for neither a time nor place I was part of. Thought Dazed and Confused was better, though this was a good watch too."
+      }
+    ],
+    "combinedScore": 6.38,
+    "randomWord": "Scout",
+    "pickNote": "James DeGuzman's BFF Pick • Richard Linklater"
   }
 }

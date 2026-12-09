@@ -19,6 +19,30 @@ export const GOOGLE_BACKUP_SHEET_URL =
 
 const DEFAULT_SCHEDULE = [
   {
+    id: "dec-2026-platoon",
+    title: "Platoon",
+    year: "1986",
+    tmdbId: 792,
+    episodeNum: 361,
+    episodeDate: "2026-12-15",
+    cutoffIso: "2026-12-13T18:00:00Z",
+    pickNote: "40th Anniversary • Oliver Stone Best Picture Winner",
+    googleFormUrl: "",
+    status: "open",
+  },
+  {
+    id: "dec-2026-wonderful-life",
+    title: "It's a Wonderful Life",
+    year: "1946",
+    tmdbId: 1585,
+    episodeNum: 362,
+    episodeDate: "2026-12-22",
+    cutoffIso: "2026-12-20T18:00:00Z",
+    pickNote: "2026 Christmas Poll Winner (86.1% of the vote!)",
+    googleFormUrl: "",
+    status: "upcoming",
+  },
+  {
     id: "dec-2026-everybody-wants-some",
     title: "Everybody Wants Some!!",
     year: "2016",
@@ -28,7 +52,7 @@ const DEFAULT_SCHEDULE = [
     cutoffIso: "2026-12-06T18:00:00Z",
     pickNote: "James DeGuzman's BFF Pick • Richard Linklater",
     googleFormUrl: "",
-    status: "open",
+    status: "closed",
   },
   {
     id: "dec-2026-little-shop",
@@ -94,15 +118,35 @@ const DEFAULT_SCHEDULE = [
 
 const DEFAULT_GIF_ROUNDS = [
   {
+    id: "ep-360-scout",
+    epNum: 360,
+    filmTitle: "Everybody Wants Some!!",
+    randomWord: "Scout",
+    hint: "Chosen by BFF Guest James DeGuzman at the start of the Episode 360 Endgame.",
+    closesIso: "2026-12-13T18:00:00Z",
+    status: "open",
+    winnerEntryId: null,
+    entries: [],
+  },
+  {
     id: "ep-359-iconic",
     epNum: 359,
     filmTitle: "Little Shop of Horrors",
     randomWord: "Iconic",
     hint: "Chosen by Musical Director Amy at the start of the Episode 359 Endgame.",
     closesIso: "2026-12-06T18:00:00Z",
-    status: "open",
-    winnerEntryId: null,
-    entries: [],
+    status: "closed",
+    winnerEntryId: "seed-gif-359-jdg",
+    entries: [
+      {
+        id: "seed-gif-359-jdg",
+        name: "James DeGuzman",
+        handle: "@JDG",
+        gifUrl: "https://media.giphy.com/media/l0MYt5jPR6QX5pnqM/giphy.gif",
+        caption: "Iconic! (Episode 360 Winner)",
+        createdAt: "2026-12-05T16:00:00Z",
+      },
+    ],
   },
   {
     id: "ep-358-cannonball",
@@ -166,7 +210,21 @@ const DEFAULT_BEETROOT = {};
 
 function buildInitialFifthSeats() {
   return {
-    "dec-2026-everybody-wants-some": [],
+    "dec-2026-platoon": [],
+    "dec-2026-wonderful-life": [],
+    "dec-2026-everybody-wants-some": [
+      {
+        id: "seed-5th-360-1",
+        name: "Aashrey",
+        score: 7,
+        thoughts:
+          "Plotless, but the good kind of plotless — very watchable, full of nostalgia for neither a time nor place I was part of. Thought Dazed and Confused was better, though this was a good watch too.",
+        hostQuestion: "",
+        source: "transcript_verified",
+        readOnAir: true,
+        createdAt: "2026-12-06T18:00:00Z",
+      },
+    ],
     "dec-2026-little-shop": [
       {
         id: "seed-5th-359-1",
