@@ -179,8 +179,7 @@ export default function AdminClient() {
         </div>
         <h1 className="mt-1 text-2xl font-semibold text-white">Unlock BFE Studio</h1>
         <p className="mt-1 text-xs text-zinc-400">
-          Enter your studio passcode (default:{" "}
-          <code className="rounded bg-zinc-950 px-1.5 py-0.5 text-amber-300">bfe-vault</code>).
+          Enter your studio passcode to continue.
         </p>
         <form
           onSubmit={(e) => {

@@ -5,28 +5,28 @@ import { useEffect, useRef, useState } from "react";
 
 const STARTER_CARDS = [
   {
+    tag: "All-Time Greats",
+    prompt: "What are the highest-rated movies in Best Film Ever history?",
+  },
+  {
+    tag: "Host Showdown",
+    prompt: "What are the biggest score disagreements between Ian, Liam, and Megan?",
+  },
+  {
     tag: "Podcast Lore",
-    prompt: "When was Dwayne Smith's name first ever mentioned on the podcast?",
+    prompt: "How did the Beetroot Metric and 'put out a fleece' jokes start?",
   },
   {
-    tag: "My Fifth-Seat History",
-    prompt: "List all of my Fifth-Seat scores and quotes, including before Episode 300",
+    tag: "Director Deep Dive",
+    prompt: "Which Christopher Nolan films have they reviewed, and how did they score each one?",
   },
   {
-    tag: "Score Showdown",
-    prompt: "Compare the host and Patron scores on Gangs of New York vs. The Departed",
+    tag: "Fifth-Seat Hall of Fame",
+    prompt: "Who has the most Patron Fifth-Seat submissions and highest average rating?",
   },
   {
-    tag: "Host Hot Takes",
-    prompt: "What are the biggest score disagreements between Ian and Liam?",
-  },
-  {
-    tag: "Patreon Family",
-    prompt: "Who has the most Fifth-Seat submissions and highest average rating?",
-  },
-  {
-    tag: "Memorable Moments",
-    prompt: "What happened during Ian's office chair story in Gangs of New York?",
+    tag: "Hidden Gems",
+    prompt: "Which films surprised the hosts the most and scored way higher than expected?",
   },
 ];
 
@@ -409,19 +409,31 @@ export default function ArchiveChatClient({ stats, hasLlmKey, requiresPasscode }
           </h1>
           <p className="mt-1.5 text-xs leading-relaxed text-zinc-400">
             Private AI search across all {stats.episodeCount} episodes ({wordsMillions}M words).
-            Enter passcode{" "}
-            <code className="rounded bg-zinc-950 px-1.5 py-0.5 text-amber-300">bfe-vault</code>.
+            Enter your vault passcode to continue.
           </p>
           <form
-            onSubmit={(e) => {
+            onSubmit={async (e) => {
               e.preventDefault();
-              if (!passcode.trim()) return;
+              const clean = passcode.trim();
+              if (!clean) return;
+              setAuthError("");
               try {
-                localStorage.setItem("bfe_vault_passcode", passcode.trim());
+                const res = await fetch("/api/chat?verify=1", {
+                  headers: { "x-bfe-passcode": clean },
+                });
+                if (!res.ok) {
+                  setAuthError("Incorrect passcode. Please try again.");
+                  return;
+                }
+                try {
+                  localStorage.setItem("bfe_vault_passcode", clean);
+                } catch {
+                  // ignore
+                }
+                setUnlocked(true);
               } catch {
-                // ignore
+                setAuthError("Unable to verify passcode right now. Please try again.");
               }
-              setUnlocked(true);
             }}
             className="mt-5 space-y-3"
           >

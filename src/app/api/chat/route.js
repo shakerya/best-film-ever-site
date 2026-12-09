@@ -316,7 +316,14 @@ ${contextBlocks || "(No direct transcript passages matched — rely on the 358-E
   };
 }
 
-export async function GET() {
+export async function GET(req) {
+  const verify = new URL(req.url).searchParams.get("verify") === "1";
+  if (verify) {
+    if (!checkAccess(req)) {
+      return NextResponse.json({ ok: false, error: "Invalid vault passcode." }, { status: 401 });
+    }
+    return NextResponse.json({ ok: true, authorized: true });
+  }
   await ensureDynamicTranscriptsLoaded();
   return NextResponse.json({
     ok: true,
