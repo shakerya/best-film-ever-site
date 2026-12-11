@@ -77,13 +77,13 @@ export default function RootLayout({ children }) {
                 </a>
 
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
-                  <Link href="/fifth-seat" className="hover:text-white transition">
+                  <Link href="/fifth-seat" prefetch={false} className="hover:text-white transition">
                     Fifth-Seat & Poll
                   </Link>
-                  <Link href="/gif" className="hover:text-white transition">
+                  <Link href="/gif" prefetch={false} className="hover:text-white transition">
                     GIF of the Week
                   </Link>
-                  <Link href="/leaderboard" className="hover:text-white transition">
+                  <Link href="/leaderboard" prefetch={false} className="hover:text-white transition">
                     Leaderboard
                   </Link>
                   <a
@@ -94,7 +94,7 @@ export default function RootLayout({ children }) {
                   >
                     Patreon
                   </a>
-                  <Link href="/admin" className="text-white/40 hover:text-white/75 transition">
+                  <Link href="/admin" prefetch={false} className="text-white/40 hover:text-white/75 transition">
                     Studio
                   </Link>
                 </div>

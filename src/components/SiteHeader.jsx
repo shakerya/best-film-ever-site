@@ -44,6 +44,7 @@ export default function SiteHeader() {
                   <Link
                     key={item.href}
                     href={item.href}
+                    prefetch={false}
                     className={`whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
                       active
                         ? "bg-white text-zinc-950 font-semibold shadow-sm"
@@ -90,6 +91,7 @@ export default function SiteHeader() {
 
             <Link
               href="/admin"
+              prefetch={false}
               className={`whitespace-nowrap rounded-full px-2.5 py-1 sm:px-3 sm:py-1.5 text-[11px] sm:text-xs font-medium transition ${
                 pathname.startsWith("/admin")
                   ? "bg-white text-zinc-950 font-semibold"
@@ -102,6 +104,7 @@ export default function SiteHeader() {
 
             <Link
               href="/chat"
+              prefetch={false}
               title="Private BFE Transcript Vault"
               className={`whitespace-nowrap rounded-full px-2.5 py-1 sm:px-3 sm:py-1.5 text-[11px] sm:text-xs font-medium ring-1 transition ${
                 pathname.startsWith("/chat")
@@ -135,6 +138,7 @@ export default function SiteHeader() {
               <Link
                 key={item.href}
                 href={item.href}
+                prefetch={false}
                 className={`whitespace-nowrap text-center rounded-full px-1 py-1 text-[11px] font-medium transition ${
                   active
                     ? "bg-white text-zinc-950 font-semibold shadow-sm"
