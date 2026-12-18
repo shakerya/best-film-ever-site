@@ -636,14 +636,14 @@ export async function applyExtractedEpisodeToBfeState({
         draft.ageGameOverrides[String(epNum)] = ageGameEntry;
       }
 
-      // 1) Only rotate live schedule & GIF rounds if this episode is the newest episode (>= max in schedule)
+      // 1) Only rotate live schedule & GIF rounds if this episode is >= the highest aired/open episode (ignore pre-seeded "upcoming" slots!)
       draft.schedule = Array.isArray(draft.schedule) ? draft.schedule : [];
       draft.fifthSeats = draft.fifthSeats || {};
-      const maxExistingSchedEp = draft.schedule.reduce(
-        (mx, s) => Math.max(mx, Number(s.episodeNum) || 0),
+      const maxAiredOrOpenSchedEp = draft.schedule.reduce(
+        (mx, s) => (s.status === "upcoming" ? mx : Math.max(mx, Number(s.episodeNum) || 0)),
         0
       );
-      const isLatestRelease = epNum >= maxExistingSchedEp;
+      const isLatestRelease = epNum >= maxAiredOrOpenSchedEp;
 
       let currentSched = draft.schedule.find((s) => Number(s.episodeNum) === Number(epNum));
       if (!currentSched && isLatestRelease) {
@@ -699,13 +699,18 @@ export async function applyExtractedEpisodeToBfeState({
       const nextTitle = String(intel?.nextEpisode?.title || "").trim();
       const nextEpNum = Number(intel?.nextEpisode?.episodeNum || epNum + 1);
       if (isLatestRelease && nextTitle && nextEpNum === epNum + 1) {
-        const alreadyHasNext = draft.schedule.some((s) => Number(s.episodeNum) === nextEpNum);
-        if (!alreadyHasNext) {
-          for (const s of draft.schedule) {
-            if (s.status === "open" && Number(s.episodeNum) <= epNum) {
-              s.status = "closed";
-            }
+        const existingNext = draft.schedule.find((s) => Number(s.episodeNum) === nextEpNum);
+        for (const s of draft.schedule) {
+          if (s.status === "open" && Number(s.episodeNum) <= epNum) {
+            s.status = "closed";
           }
+        }
+        if (existingNext) {
+          existingNext.status = "open";
+          draft.schedule.sort((a, b) =>
+            a.status === "open" ? -1 : b.status === "open" ? 1 : (b.episodeNum || 0) - (a.episodeNum || 0)
+          );
+        } else {
           const nextEpDate = addDaysIsoDate(ep.isoDate || new Date().toISOString(), 7);
           const nextId = `ep-${nextEpNum}-${makeSlugSimple(nextTitle).slice(0, 24)}`;
           draft.schedule.unshift({

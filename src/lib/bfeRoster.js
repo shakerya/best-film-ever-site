@@ -32,7 +32,7 @@ const PATRON_NAME_RULES = [
   [/^(?:ogre\s+ribeir|roger\s+ebert|peter\s+bradshaw|patreon|anonymous|blank|none|unknown)$/i, null],
 
   // Core Patreon & Fifth-Seat Roster
-  [/^(?:a+sh(?:ray|rey|ree|ri|ra|re|er|era|erah|rafe)|ash\s+r[ae][yi]?|osh(?:re|ray|ree|ri|era)|ush[a-z]+)$/i, "Aashrey"],
+  [/^(?:a+sh(?:ray|rey|ree|ri|ra|re|er|era|erah|rafe)|ash\s+r[ae][yi]?|osh(?:re|ray|ree|ri|era)|auchter|ush[a-z]+)$/i, "Aashrey"],
   [/^ariann?ah?\b/i, "Ariannah"],
   [
     /^(?:shai\b|shy\b|shay\b|the\s+shy\s+guy|dirty\s+shy\s+guy|sleepy\s+shy|kashai|macheiburger|schuyberg|schreiberfroid|shyburger|shyberger|scheiburger)/i,
