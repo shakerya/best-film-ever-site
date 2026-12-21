@@ -1,11 +1,25 @@
 // src/lib/hosts.js
 
 export const HOSTS = [
-  { key: "ian", name: "Ian", image: "/hosts/Ian.png" },
-  { key: "liam", name: "Liam", image: "/hosts/Liam.png" },
-  { key: "megan", name: "Megan", image: "/hosts/Megan.png" },
-  { key: "kevin", name: "Kevin", image: "/hosts/Kevin.png" },
-  { key: "georgia", name: "Georgia", image: "/hosts/Georgia.png" },
+  { key: "ian", name: "Ian", image: "/hosts/Ian.jpg", initials: "Ia" },
+  { key: "liam", name: "Liam", image: "/hosts/Liam.jpg", initials: "Li" },
+  { key: "megan", name: "Megan", image: "/hosts/Megan.jpg", initials: "Me" },
+  { key: "kevin", name: "Kevin", image: "/hosts/Kevin.jpg", initials: "Ke" },
+  { key: "georgia", name: "Georgia", image: "/hosts/Georgia.jpg", initials: "Ge" },
+  {
+    key: "ethan",
+    name: "Ethan",
+    image: "",
+    initials: "Et",
+    badgeClass: "bg-sky-400/20 text-sky-200 ring-sky-300/35",
+  },
+  {
+    key: "ellie",
+    name: "Ellie",
+    image: "",
+    initials: "El",
+    badgeClass: "bg-violet-400/20 text-violet-200 ring-violet-300/35",
+  },
 ];
 
 const BY_KEY = new Map(HOSTS.map((h) => [h.key, h]));
@@ -16,6 +30,8 @@ const ALIASES = [
   { key: "megan", patterns: ["megan", "meg", "megs"] },
   { key: "kevin", patterns: ["kevin", "kev", "kev-dog", "kevdog"] },
   { key: "georgia", patterns: ["georgia"] },
+  { key: "ethan", patterns: ["ethan"] },
+  { key: "ellie", patterns: ["ellie"] },
 ];
 
 // Guard common celebrity/place collisions when falling back to general intro sentences
@@ -26,6 +42,8 @@ const NON_HOST_COLLISIONS = [
   /\bmegan\s+(?:fox|mullally)\b/gi,
   /\bian\s+(?:mckellen|holm|fleming|mcshane|mcdiarmid|ziring)\b/gi,
   /\b(?:in|of|from|to|across|state of|atlanta,?)\s+georgia\b/gi,
+  /\bethan\s+(?:hawke|coen|hunt|suplee|embry|peck|edwards|foster|kline)\b/gi,
+  /\b(?:dr\.?\s+)?ellie\s+(?:sattler|kemper|goulding|arroway|fredricksen|bamber|williams)\b/gi,
 ];
 
 const ABSENCE_SENTENCE_RE =

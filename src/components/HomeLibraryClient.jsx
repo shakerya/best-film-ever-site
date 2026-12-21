@@ -6,7 +6,32 @@ import { HOSTS, hostsForKeys } from "@/lib/hosts";
 
 const PAGE_SIZE = 30;
 
-function HostRow({ keys, max = 3 }) {
+function HostAvatar({ host, sizeClass = "h-4 w-4 text-[9px]", ringClass = "ring-1 ring-zinc-950" }) {
+  if (host.image) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={host.image}
+        alt={host.name}
+        title={host.name}
+        className={`${sizeClass} rounded-full object-cover ${ringClass} shrink-0`}
+        loading="lazy"
+      />
+    );
+  }
+  return (
+    <span
+      title={host.name}
+      className={`${sizeClass} inline-flex items-center justify-center rounded-full font-bold tracking-tight shrink-0 ${ringClass} ${
+        host.badgeClass || "bg-zinc-800 text-zinc-200"
+      }`}
+    >
+      {host.initials || host.name.slice(0, 2)}
+    </span>
+  );
+}
+
+function HostRow({ keys, max = 4 }) {
   const list = hostsForKeys(keys).slice(0, max);
   if (!list.length) return null;
 
@@ -14,15 +39,7 @@ function HostRow({ keys, max = 3 }) {
     <div className="mt-1.5 flex items-center gap-1.5 min-w-0">
       <div className="flex -space-x-1.5 shrink-0">
         {list.map((h) => (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            key={h.key}
-            src={h.image}
-            alt={h.name}
-            title={h.name}
-            className="h-4 w-4 rounded-full object-cover ring-1 ring-zinc-950"
-            loading="lazy"
-          />
+          <HostAvatar key={h.key} host={h} />
         ))}
       </div>
       <span className="truncate text-[10px] sm:text-[11px] text-zinc-400">
@@ -92,7 +109,7 @@ function PosterTile({ ep }) {
           <div className="mt-0.5 line-clamp-2 text-sm sm:text-[15px] font-semibold leading-snug text-white drop-shadow">
             {ep.displayTitle}
           </div>
-          <HostRow keys={ep.hostKeys} max={3} />
+          <HostRow keys={ep.hostKeys} max={4} />
         </div>
       </div>
     </Link>
@@ -163,7 +180,7 @@ function FeaturedCard({ ep }) {
         </div>
 
         <div className="mt-2 flex items-center justify-between gap-2 min-w-0">
-          <HostRow keys={ep.hostKeys} max={3} />
+          <HostRow keys={ep.hostKeys} max={4} />
           {ep.combinedScore ? (
             <span className="shrink-0 rounded-full bg-amber-300/10 px-2 py-0.5 text-[11px] font-semibold text-amber-300 ring-1 ring-amber-300/25">
               ★ {ep.combinedScore.toFixed(2)}
@@ -351,8 +368,7 @@ export default function HomeLibraryClient({ episodes = [], featured = [] }) {
                     : "text-zinc-400 ring-1 ring-white/[0.06] hover:bg-white/[0.06] hover:text-white"
                 }`}
               >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={h.image} alt={h.name} className="h-4 w-4 rounded-full object-cover" />
+                <HostAvatar host={h} sizeClass="h-4 w-4 text-[9px]" ringClass="ring-1 ring-white/15" />
                 {h.name}
               </button>
             ))}

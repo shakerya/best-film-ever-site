@@ -561,7 +561,7 @@ export async function applyExtractedEpisodeToBfeState({
   nextEpTmdb,
 }) {
   const cleanHosts = {};
-  for (const k of ["ian", "liam", "megan", "georgia", "kevin"]) {
+  for (const k of ["ian", "liam", "megan", "georgia", "kevin", "ethan", "ellie"]) {
     const val = Number(intel?.hosts?.[k]);
     if (intel?.hosts?.[k] !== undefined && intel?.hosts?.[k] !== null && Number.isFinite(val)) {
       cleanHosts[k] = val;

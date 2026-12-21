@@ -186,14 +186,9 @@
     "hosts": {
       "ian": 8,
       "liam": 8.5,
-      "georgia": 7
+      "georgia": 7,
+      "ellie": 6.5
     },
-    "guests": [
-      {
-        "name": "Ellie",
-        "score": 6.5
-      }
-    ],
     "combinedScore": 7.5
   },
   "13": {
@@ -207,14 +202,9 @@
     "hosts": {
       "ian": 8,
       "liam": 8.5,
-      "georgia": 8
+      "georgia": 8,
+      "ellie": 8
     },
-    "guests": [
-      {
-        "name": "Ellie",
-        "score": 8
-      }
-    ],
     "combinedScore": 8.13
   },
   "14": {
@@ -228,14 +218,9 @@
     "hosts": {
       "ian": 9,
       "liam": 8.5,
-      "georgia": 7.5
+      "georgia": 7.5,
+      "ellie": 7
     },
-    "guests": [
-      {
-        "name": "Ellie",
-        "score": 7
-      }
-    ],
     "combinedScore": 8
   },
   "15": {
@@ -249,14 +234,9 @@
     "hosts": {
       "ian": 8.5,
       "liam": 7.5,
-      "georgia": 3
+      "georgia": 3,
+      "ellie": 9
     },
-    "guests": [
-      {
-        "name": "Ellie",
-        "score": 9
-      }
-    ],
     "combinedScore": 7
   },
   "16": {
@@ -270,16 +250,13 @@
     "hosts": {
       "ian": 8,
       "liam": 8.5,
-      "georgia": 4.5
+      "georgia": 4.5,
+      "ellie": 4.5
     },
     "guests": [
       {
         "name": "Richard",
         "score": 8
-      },
-      {
-        "name": "Ellie",
-        "score": 4.5
       }
     ],
     "combinedScore": 6.7
@@ -294,14 +271,9 @@
     "tmdbId": 568,
     "hosts": {
       "ian": 8,
-      "liam": 8
+      "liam": 8,
+      "ellie": 8
     },
-    "guests": [
-      {
-        "name": "Ellie",
-        "score": 8
-      }
-    ],
     "combinedScore": 8
   },
   "18": {
@@ -315,14 +287,9 @@
     "hosts": {
       "ian": 7.5,
       "liam": 6,
-      "georgia": 5
+      "georgia": 5,
+      "ellie": 8.5
     },
-    "guests": [
-      {
-        "name": "Ellie",
-        "score": 8.5
-      }
-    ],
     "combinedScore": 6.75
   },
   "19": {
@@ -335,14 +302,9 @@
     "tmdbId": 9495,
     "hosts": {
       "ian": 6,
-      "liam": 9.5
+      "liam": 9.5,
+      "ellie": 6.5
     },
-    "guests": [
-      {
-        "name": "Ellie",
-        "score": 6.5
-      }
-    ],
     "combinedScore": 7.33
   },
   "20": {
@@ -356,14 +318,9 @@
     "hosts": {
       "ian": 8,
       "liam": 7.5,
-      "georgia": 6
+      "georgia": 6,
+      "ellie": 8
     },
-    "guests": [
-      {
-        "name": "Ellie",
-        "score": 8
-      }
-    ],
     "combinedScore": 7.38
   },
   "21": {
@@ -376,18 +333,10 @@
     "tmdbId": 862,
     "hosts": {
       "ian": 8,
-      "liam": 8
+      "liam": 8,
+      "ellie": 7,
+      "ethan": 9
     },
-    "guests": [
-      {
-        "name": "Ellie",
-        "score": 7
-      },
-      {
-        "name": "Ethan",
-        "score": 9
-      }
-    ],
     "combinedScore": 8
   },
   "22": {
@@ -400,13 +349,10 @@
     "tmdbId": 9909,
     "hosts": {
       "ian": 7,
-      "liam": 7.5
+      "liam": 7.5,
+      "ellie": 7.5
     },
     "guests": [
-      {
-        "name": "Ellie",
-        "score": 7.5
-      },
       {
         "name": "Debbie",
         "score": 7
@@ -424,14 +370,9 @@
     "tmdbId": 65754,
     "hosts": {
       "ian": 7.5,
-      "liam": 6
+      "liam": 6,
+      "ellie": 8
     },
-    "guests": [
-      {
-        "name": "Ellie",
-        "score": 8
-      }
-    ],
     "combinedScore": 7.17
   },
   "24": {
@@ -444,18 +385,10 @@
     "tmdbId": 1637,
     "hosts": {
       "ian": 8.5,
-      "liam": 8
+      "liam": 8,
+      "ellie": 8,
+      "ethan": 8
     },
-    "guests": [
-      {
-        "name": "Ellie",
-        "score": 8
-      },
-      {
-        "name": "Ethan",
-        "score": 8
-      }
-    ],
     "beetrootPct": 85,
     "combinedScore": 8.13
   },
@@ -469,14 +402,9 @@
     "tmdbId": 629,
     "hosts": {
       "ian": 9,
-      "liam": 9.5
+      "liam": 9.5,
+      "ellie": 8
     },
-    "guests": [
-      {
-        "name": "Ellie",
-        "score": 8
-      }
-    ],
     "combinedScore": 8.83
   },
   "26": {
@@ -545,14 +473,9 @@
       "ian": 8,
       "liam": 8,
       "megan": 8.5,
-      "georgia": 7.5
+      "georgia": 7.5,
+      "ethan": 8.5
     },
-    "guests": [
-      {
-        "name": "Ethan",
-        "score": 8.5
-      }
-    ],
     "combinedScore": 8.1
   },
   "29": {
@@ -698,14 +621,9 @@
     "hosts": {
       "ian": 9,
       "liam": 8,
-      "georgia": 9
+      "georgia": 9,
+      "ethan": 8
     },
-    "guests": [
-      {
-        "name": "Ethan",
-        "score": 8
-      }
-    ],
     "combinedScore": 8.5
   },
   "35": {
@@ -764,14 +682,9 @@
     "hosts": {
       "ian": 9,
       "liam": 7,
-      "georgia": 8
+      "georgia": 8,
+      "ethan": 10
     },
-    "guests": [
-      {
-        "name": "Ethan",
-        "score": 10
-      }
-    ],
     "combinedScore": 8.5
   },
   "39": {
@@ -806,18 +719,10 @@
     "hosts": {
       "ian": 9.5,
       "liam": 9,
-      "georgia": 8.5
+      "georgia": 8.5,
+      "ellie": 7.5,
+      "ethan": 8
     },
-    "guests": [
-      {
-        "name": "Ellie",
-        "score": 7.5
-      },
-      {
-        "name": "Ethan",
-        "score": 8
-      }
-    ],
     "fifthSeatCount": 6,
     "fifthSeatVoters": [
       {
@@ -859,14 +764,9 @@
     "hosts": {
       "ian": 8.5,
       "liam": 8,
-      "georgia": 6
+      "georgia": 6,
+      "ellie": 8
     },
-    "guests": [
-      {
-        "name": "Ellie",
-        "score": 8
-      }
-    ],
     "fifthSeatCount": 3,
     "fifthSeatVoters": [
       {
@@ -897,14 +797,9 @@
     "tmdbId": 14836,
     "hosts": {
       "ian": 6,
-      "liam": 5
+      "liam": 5,
+      "ellie": 7.5
     },
-    "guests": [
-      {
-        "name": "Ellie",
-        "score": 7.5
-      }
-    ],
     "fifthSeatCount": 4,
     "fifthSeatVoters": [
       {
@@ -940,14 +835,9 @@
     "tmdbId": 1621,
     "hosts": {
       "ian": 8,
-      "liam": 7
+      "liam": 7,
+      "ellie": 5.5
     },
-    "guests": [
-      {
-        "name": "Ellie",
-        "score": 5.5
-      }
-    ],
     "fifthSeatCount": 2,
     "fifthSeatVoters": [
       {
@@ -974,18 +864,10 @@
     "hosts": {
       "ian": 6,
       "liam": 7.5,
-      "georgia": 9
+      "georgia": 9,
+      "ellie": 7.5,
+      "ethan": 6
     },
-    "guests": [
-      {
-        "name": "Ellie",
-        "score": 7.5
-      },
-      {
-        "name": "Ethan",
-        "score": 6
-      }
-    ],
     "fifthSeatCount": 6,
     "fifthSeatVoters": [
       {
@@ -1032,18 +914,10 @@
     "hosts": {
       "ian": 8.5,
       "liam": 7.5,
-      "georgia": 9
+      "georgia": 9,
+      "ellie": 7.5,
+      "ethan": 8
     },
-    "guests": [
-      {
-        "name": "Ellie",
-        "score": 7.5
-      },
-      {
-        "name": "Ethan",
-        "score": 8
-      }
-    ],
     "fifthSeatCount": 3,
     "fifthSeatVoters": [
       {
@@ -1075,14 +949,9 @@
     "hosts": {
       "ian": 8,
       "liam": 7.5,
-      "georgia": 6.5
+      "georgia": 6.5,
+      "ellie": 6.5
     },
-    "guests": [
-      {
-        "name": "Ellie",
-        "score": 6.5
-      }
-    ],
     "fifthSeatCount": 1,
     "fifthSeatVoters": [
       {
@@ -1346,18 +1215,10 @@
     "hosts": {
       "ian": 8,
       "liam": 8,
-      "georgia": 8
+      "georgia": 8,
+      "ellie": 5,
+      "ethan": 9
     },
-    "guests": [
-      {
-        "name": "Ellie",
-        "score": 5
-      },
-      {
-        "name": "Ethan",
-        "score": 9
-      }
-    ],
     "combinedScore": 7.6
   },
   "55": {
@@ -1371,14 +1232,9 @@
     "hosts": {
       "ian": 8.5,
       "liam": 8.5,
-      "georgia": 2
+      "georgia": 2,
+      "ellie": 5.5
     },
-    "guests": [
-      {
-        "name": "Ellie",
-        "score": 5.5
-      }
-    ],
     "combinedScore": 6.13
   },
   "56": {
@@ -1392,14 +1248,9 @@
     "hosts": {
       "ian": 8.5,
       "liam": 9,
-      "georgia": 8.5
+      "georgia": 8.5,
+      "ethan": 8.5
     },
-    "guests": [
-      {
-        "name": "Ethan",
-        "score": 8.5
-      }
-    ],
     "combinedScore": 8.63
   },
   "57": {
@@ -1412,18 +1263,10 @@
     "tmdbId": 274,
     "hosts": {
       "ian": 9,
-      "liam": 8
+      "liam": 8,
+      "ellie": 7,
+      "ethan": 7.5
     },
-    "guests": [
-      {
-        "name": "Ellie",
-        "score": 7
-      },
-      {
-        "name": "Ethan",
-        "score": 7.5
-      }
-    ],
     "combinedScore": 7.88
   },
   "58": {
@@ -1436,18 +1279,10 @@
     "tmdbId": 275,
     "hosts": {
       "ian": 9,
-      "liam": 8
+      "liam": 8,
+      "ellie": 7.5,
+      "ethan": 9.5
     },
-    "guests": [
-      {
-        "name": "Ellie",
-        "score": 7.5
-      },
-      {
-        "name": "Ethan",
-        "score": 9.5
-      }
-    ],
     "combinedScore": 8.5
   },
   "59": {
@@ -1461,18 +1296,10 @@
     "hosts": {
       "ian": 8,
       "liam": 8.5,
-      "georgia": 7.5
+      "georgia": 7.5,
+      "ellie": 6.5,
+      "ethan": 8
     },
-    "guests": [
-      {
-        "name": "Ellie",
-        "score": 6.5
-      },
-      {
-        "name": "Ethan",
-        "score": 8
-      }
-    ],
     "combinedScore": 7.7
   },
   "60": {
@@ -1486,14 +1313,9 @@
     "hosts": {
       "ian": 8.5,
       "liam": 8.5,
-      "georgia": 7.5
+      "georgia": 7.5,
+      "ellie": 6.5
     },
-    "guests": [
-      {
-        "name": "Ellie",
-        "score": 6.5
-      }
-    ],
     "combinedScore": 7.75
   },
   "61": {
@@ -1507,14 +1329,9 @@
     "hosts": {
       "ian": 7.5,
       "liam": 8.5,
-      "georgia": 8.5
+      "georgia": 8.5,
+      "ellie": 9.5
     },
-    "guests": [
-      {
-        "name": "Ellie",
-        "score": 9.5
-      }
-    ],
     "fifthSeatAvg": 10,
     "fifthSeatCount": 5,
     "fifthSeatVoters": [
@@ -1557,14 +1374,9 @@
     "hosts": {
       "ian": 7.5,
       "liam": 8,
-      "georgia": 8.5
+      "georgia": 8.5,
+      "ellie": 7
     },
-    "guests": [
-      {
-        "name": "Ellie",
-        "score": 7
-      }
-    ],
     "fifthSeatCount": 4,
     "fifthSeatVoters": [
       {
@@ -1601,13 +1413,10 @@
     "hosts": {
       "ian": 9,
       "liam": 9,
-      "georgia": 7.5
+      "georgia": 7.5,
+      "ellie": 8
     },
     "guests": [
-      {
-        "name": "Ellie",
-        "score": 8
-      },
       {
         "name": "Debbie",
         "score": 9
@@ -1689,14 +1498,9 @@
     "hosts": {
       "ian": 8.5,
       "liam": 6,
-      "georgia": 6.5
+      "georgia": 6.5,
+      "ellie": 8.5
     },
-    "guests": [
-      {
-        "name": "Ellie",
-        "score": 8.5
-      }
-    ],
     "fifthSeatCount": 6,
     "fifthSeatVoters": [
       {
@@ -1743,14 +1547,9 @@
     "hosts": {
       "ian": 4,
       "liam": 6.5,
-      "georgia": 8.5
+      "georgia": 8.5,
+      "ethan": 6.5
     },
-    "guests": [
-      {
-        "name": "Ethan",
-        "score": 6.5
-      }
-    ],
     "fifthSeatCount": 9,
     "fifthSeatVoters": [
       {
@@ -1812,14 +1611,9 @@
     "hosts": {
       "ian": 8,
       "liam": 3.5,
-      "georgia": 6
+      "georgia": 6,
+      "ethan": 6
     },
-    "guests": [
-      {
-        "name": "Ethan",
-        "score": 6
-      }
-    ],
     "fifthSeatCount": 10,
     "fifthSeatVoters": [
       {
@@ -1886,14 +1680,9 @@
     "hosts": {
       "ian": 7,
       "liam": 6.5,
-      "georgia": 6.5
+      "georgia": 6.5,
+      "ellie": 5.5
     },
-    "guests": [
-      {
-        "name": "Ellie",
-        "score": 5.5
-      }
-    ],
     "fifthSeatCount": 16,
     "fifthSeatVoters": [
       {
@@ -2034,14 +1823,9 @@
     "tmdbId": 9802,
     "hosts": {
       "ian": 8,
-      "liam": 7
+      "liam": 7,
+      "ethan": 5.5
     },
-    "guests": [
-      {
-        "name": "Ethan",
-        "score": 5.5
-      }
-    ],
     "fifthSeatCount": 6,
     "fifthSeatVoters": [
       {
@@ -2126,14 +1910,9 @@
     "hosts": {
       "ian": 8.5,
       "liam": 9,
-      "georgia": 8.5
+      "georgia": 8.5,
+      "ellie": 4.5
     },
-    "guests": [
-      {
-        "name": "Ellie",
-        "score": 4.5
-      }
-    ],
     "fifthSeatAvg": 9.5,
     "fifthSeatCount": 16,
     "fifthSeatVoters": [
@@ -2231,14 +2010,9 @@
     "hosts": {
       "ian": 8,
       "liam": 9,
-      "georgia": 7.5
+      "georgia": 7.5,
+      "ellie": 6.5
     },
-    "guests": [
-      {
-        "name": "Ellie",
-        "score": 6.5
-      }
-    ],
     "fifthSeatCount": 10,
     "fifthSeatVoters": [
       {
@@ -2306,16 +2080,13 @@
     "hosts": {
       "ian": 7.5,
       "liam": 7,
-      "georgia": 6
+      "georgia": 6,
+      "ellie": 6.5
     },
     "guests": [
       {
         "name": "Em",
         "score": 7.5
-      },
-      {
-        "name": "Ellie",
-        "score": 6.5
       }
     ],
     "fifthSeatAvg": 6.5,
@@ -2664,14 +2435,9 @@
     "hosts": {
       "ian": 8,
       "liam": 7.5,
-      "georgia": 7
+      "georgia": 7,
+      "ethan": 7.5
     },
-    "guests": [
-      {
-        "name": "Ethan",
-        "score": 7.5
-      }
-    ],
     "combinedScore": 7.5
   },
   "89": {
@@ -2721,14 +2487,9 @@
     "hosts": {
       "ian": 8,
       "liam": 7.5,
-      "georgia": 7
+      "georgia": 7,
+      "ethan": 8
     },
-    "guests": [
-      {
-        "name": "Ethan",
-        "score": 8
-      }
-    ],
     "combinedScore": 7.63
   },
   "92": {
@@ -2742,14 +2503,9 @@
     "hosts": {
       "ian": 8.5,
       "liam": 8.5,
-      "georgia": 8.5
+      "georgia": 8.5,
+      "ethan": 9
     },
-    "guests": [
-      {
-        "name": "Ethan",
-        "score": 9
-      }
-    ],
     "combinedScore": 8.63
   },
   "93": {
@@ -2763,14 +2519,9 @@
     "hosts": {
       "ian": 6.5,
       "liam": 5.5,
-      "georgia": 7
+      "georgia": 7,
+      "ethan": 6.5
     },
-    "guests": [
-      {
-        "name": "Ethan",
-        "score": 6.5
-      }
-    ],
     "combinedScore": 6.38
   },
   "94": {
@@ -2784,14 +2535,9 @@
     "hosts": {
       "ian": 8.5,
       "liam": 7,
-      "georgia": 8
+      "georgia": 8,
+      "ethan": 8
     },
-    "guests": [
-      {
-        "name": "Ethan",
-        "score": 8
-      }
-    ],
     "combinedScore": 7.88
   },
   "95": {
@@ -2828,14 +2574,9 @@
     "hosts": {
       "ian": 10,
       "liam": 9,
-      "georgia": 10
+      "georgia": 10,
+      "ethan": 9.5
     },
-    "guests": [
-      {
-        "name": "Ethan",
-        "score": 9.5
-      }
-    ],
     "fifthSeatCount": 8,
     "fifthSeatVoters": [
       {
@@ -2892,14 +2633,9 @@
     "hosts": {
       "ian": 9,
       "liam": 8.5,
-      "georgia": 8
+      "georgia": 8,
+      "ethan": 8.5
     },
-    "guests": [
-      {
-        "name": "Ethan",
-        "score": 8.5
-      }
-    ],
     "fifthSeatCount": 6,
     "fifthSeatVoters": [
       {
@@ -2946,14 +2682,9 @@
     "hosts": {
       "ian": 8,
       "liam": 8,
-      "georgia": 7
+      "georgia": 7,
+      "ethan": 7.5
     },
-    "guests": [
-      {
-        "name": "Ethan",
-        "score": 7.5
-      }
-    ],
     "fifthSeatCount": 5,
     "fifthSeatVoters": [
       {
@@ -2995,14 +2726,9 @@
     "tmdbId": 9390,
     "hosts": {
       "ian": 8.5,
-      "liam": 8
+      "liam": 8,
+      "ethan": 9
     },
-    "guests": [
-      {
-        "name": "Ethan",
-        "score": 9
-      }
-    ],
     "fifthSeatCount": 6,
     "fifthSeatVoters": [
       {
@@ -3049,14 +2775,9 @@
     "hosts": {
       "ian": 9,
       "liam": 7.5,
-      "georgia": 6.5
+      "georgia": 6.5,
+      "ethan": 7
     },
-    "guests": [
-      {
-        "name": "Ethan",
-        "score": 7
-      }
-    ],
     "fifthSeatCount": 11,
     "fifthSeatVoters": [
       {
@@ -3128,14 +2849,9 @@
     "hosts": {
       "ian": 9,
       "liam": 8,
-      "georgia": 6
+      "georgia": 6,
+      "ethan": 8.5
     },
-    "guests": [
-      {
-        "name": "Ethan",
-        "score": 8.5
-      }
-    ],
     "fifthSeatCount": 8,
     "fifthSeatVoters": [
       {
@@ -3963,14 +3679,9 @@
     "hosts": {
       "ian": 7,
       "liam": 7,
-      "georgia": 5.5
+      "georgia": 5.5,
+      "ethan": 6
     },
-    "guests": [
-      {
-        "name": "Ethan",
-        "score": 6
-      }
-    ],
     "fifthSeatAvg": 6.2,
     "fifthSeatCount": 46,
     "fifthSeatVoters": [
@@ -4142,16 +3853,13 @@
     "hosts": {
       "ian": 8.5,
       "liam": 9,
-      "georgia": 8
+      "georgia": 8,
+      "ethan": 9.5
     },
     "guests": [
       {
         "name": "Hermes Auslander",
         "score": 10
-      },
-      {
-        "name": "Ethan",
-        "score": 9.5
       }
     ],
     "fifthSeatAvg": 9,
@@ -4194,13 +3902,10 @@
     "filmTitle": "Jurassic World",
     "tmdbId": 135397,
     "hosts": {
-      "ian": 7
+      "ian": 7,
+      "ethan": 5
     },
     "guests": [
-      {
-        "name": "Ethan",
-        "score": 5
-      },
       {
         "name": "Jay Salahi",
         "score": 7
@@ -4237,14 +3942,9 @@
     "hosts": {
       "ian": 8.5,
       "liam": 7.5,
-      "georgia": 8
+      "georgia": 8,
+      "ethan": 9
     },
-    "guests": [
-      {
-        "name": "Ethan",
-        "score": 9
-      }
-    ],
     "fifthSeatAvg": 7.75,
     "fifthSeatCount": 8,
     "fifthSeatVoters": [

@@ -97,19 +97,29 @@ function HostStrip({ hostKeys }) {
 
   return (
     <div className="mt-3 sm:mt-4 flex flex-wrap items-center gap-1.5 sm:gap-2">
-      {hosts.slice(0, 6).map((h) => (
+      {hosts.slice(0, 7).map((h) => (
         <div
           key={h.key}
           className="inline-flex items-center gap-1.5 rounded-full bg-black/45 px-2.5 py-1 ring-1 ring-white/10"
           title={h.name}
         >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={h.image}
-            alt={h.name}
-            className="h-5 w-5 sm:h-6 sm:w-6 rounded-full object-cover"
-            loading="lazy"
-          />
+          {h.image ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={h.image}
+              alt={h.name}
+              className="h-5 w-5 sm:h-6 sm:w-6 rounded-full object-cover"
+              loading="lazy"
+            />
+          ) : (
+            <span
+              className={`inline-flex h-5 w-5 sm:h-6 sm:w-6 items-center justify-center rounded-full text-[10px] font-bold tracking-tight ring-1 ${
+                h.badgeClass || "bg-zinc-800 text-zinc-200 ring-white/15"
+              }`}
+            >
+              {h.initials || h.name.slice(0, 2)}
+            </span>
+          )}
           <span className="text-xs font-medium text-zinc-200">{h.name}</span>
         </div>
       ))}
