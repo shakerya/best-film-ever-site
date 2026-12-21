@@ -7,11 +7,38 @@ import { HOSTS } from "@/lib/hosts";
 export default function LeaderboardClient({ items = [] }) {
   const [mode, setMode] = useState("overall");
   const [hostFilter, setHostFilter] = useState("all");
+  const [guestFilter, setGuestFilter] = useState("all"); // all | any | <guestName>
+
+  const guestOptions = useMemo(() => {
+    const counts = new Map();
+    let withGuestsTotal = 0;
+    for (const ep of items) {
+      const gList = Array.isArray(ep.guests) ? ep.guests : [];
+      if (gList.length > 0) withGuestsTotal += 1;
+      for (const g of gList) {
+        const name = String(g?.name || "").trim();
+        if (name) counts.set(name, (counts.get(name) || 0) + 1);
+      }
+    }
+    const sorted = Array.from(counts.entries()).sort(
+      (a, b) => b[1] - a[1] || a[0].localeCompare(b[0])
+    );
+    return { withGuestsTotal, sorted };
+  }, [items]);
 
   const filtered = useMemo(() => {
     let list = items.slice();
     if (hostFilter !== "all") {
       list = list.filter((ep) => ep.hosts?.[hostFilter] !== undefined);
+    }
+    if (guestFilter === "any") {
+      list = list.filter((ep) => Array.isArray(ep.guests) && ep.guests.length > 0);
+    } else if (guestFilter !== "all") {
+      list = list.filter(
+        (ep) =>
+          Array.isArray(ep.guests) &&
+          ep.guests.some((g) => String(g?.name || "").trim() === guestFilter)
+      );
     }
     if (mode === "splits") {
       list = list
@@ -30,7 +57,7 @@ export default function LeaderboardClient({ items = [] }) {
       list.sort((a, b) => b.combinedScore - a.combinedScore || b.epNum - a.epNum);
     }
     return list;
-  }, [items, mode, hostFilter]);
+  }, [items, mode, hostFilter, guestFilter]);
 
   return (
     <div className="space-y-4 sm:space-y-6">
@@ -57,40 +84,70 @@ export default function LeaderboardClient({ items = [] }) {
           ))}
         </div>
 
-        {/* Single-row scrollable host filter pills */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          <button
-            type="button"
-            onClick={() => setHostFilter("all")}
-            className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium transition ${
-              hostFilter === "all"
-                ? "bg-white/15 text-white ring-1 ring-white/30"
-                : "text-zinc-400 ring-1 ring-white/[0.06] hover:text-white"
-            }`}
-          >
-            All Hosts
-          </button>
-          {HOSTS.map((h) => (
+        {/* Single-row scrollable host filter pills + compact guest selector */}
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-2">
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <button
-              key={h.key}
               type="button"
-              onClick={() => setHostFilter(h.key)}
+              onClick={() => setHostFilter("all")}
               className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium transition ${
-                hostFilter === h.key
+                hostFilter === "all"
                   ? "bg-white/15 text-white ring-1 ring-white/30"
                   : "text-zinc-400 ring-1 ring-white/[0.06] hover:text-white"
               }`}
             >
-              {h.name}
+              All Hosts
             </button>
-          ))}
+            {HOSTS.map((h) => (
+              <button
+                key={h.key}
+                type="button"
+                onClick={() => setHostFilter(h.key)}
+                className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium transition ${
+                  hostFilter === h.key
+                    ? "bg-white/15 text-white ring-1 ring-white/30"
+                    : "text-zinc-400 ring-1 ring-white/[0.06] hover:text-white"
+                }`}
+              >
+                {h.name}
+              </button>
+            ))}
+          </div>
+
+          {guestOptions.sorted.length > 0 ? (
+            <select
+              aria-label="Filter leaderboard by guest"
+              value={guestFilter}
+              onChange={(e) => setGuestFilter(e.target.value)}
+              className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium transition focus:outline-none ${
+                guestFilter !== "all"
+                  ? "bg-amber-300/15 text-amber-200 ring-1 ring-amber-300/40"
+                  : "bg-zinc-900 text-zinc-300 ring-1 ring-white/[0.10] hover:ring-white/20"
+              }`}
+            >
+              <option value="all" className="bg-zinc-950 text-white">
+                Guests: All
+              </option>
+              <option value="any" className="bg-zinc-950 text-white">
+                Any Guest / BFF ({guestOptions.withGuestsTotal})
+              </option>
+              {guestOptions.sorted.map(([gName, cnt]) => (
+                <option key={gName} value={gName} className="bg-zinc-950 text-white">
+                  {gName} ({cnt})
+                </option>
+              ))}
+            </select>
+          ) : null}
         </div>
       </div>
 
       <div className="overflow-hidden rounded-2xl sm:rounded-3xl bg-zinc-900/55 ring-1 ring-white/[0.08]">
         <div className="divide-y divide-white/[0.06]">
           {filtered.map((ep, idx) => {
-            const displayRank = mode === "overall" && hostFilter === "all" ? ep.rank : idx + 1;
+            const displayRank =
+              mode === "overall" && hostFilter === "all" && guestFilter === "all"
+                ? ep.rank
+                : idx + 1;
             const subLine = [`EP ${ep.epNum}`, ep.pickNote || ""].filter(Boolean).join(" · ");
 
             return (

@@ -88,12 +88,13 @@ function ButtonGhost({ href, children, title }) {
   );
 }
 
-function HostStrip({ hostKeys }) {
+function HostStrip({ hostKeys, guests = [] }) {
   const keys = Array.isArray(hostKeys) ? hostKeys : [];
-  if (!keys.length) return null;
-
   const hosts = hostsForKeys(keys);
-  if (!hosts.length) return null;
+  const cleanGuests = (Array.isArray(guests) ? guests : [])
+    .map((g) => String(g?.name || "").trim())
+    .filter(Boolean);
+  if (!hosts.length && !cleanGuests.length) return null;
 
   return (
     <div className="mt-3 sm:mt-4 flex flex-wrap items-center gap-1.5 sm:gap-2">
@@ -121,6 +122,19 @@ function HostStrip({ hostKeys }) {
             </span>
           )}
           <span className="text-xs font-medium text-zinc-200">{h.name}</span>
+        </div>
+      ))}
+
+      {cleanGuests.map((guestName) => (
+        <div
+          key={`guest-${guestName}`}
+          className="inline-flex items-center gap-1.5 rounded-full bg-amber-300/10 px-2.5 py-1 ring-1 ring-amber-300/30"
+          title={`Guest: ${guestName}`}
+        >
+          <span className="text-[10px] font-semibold uppercase tracking-wider text-amber-300">
+            Guest
+          </span>
+          <span className="text-xs font-medium text-amber-100">{guestName}</span>
         </div>
       ))}
     </div>
@@ -456,7 +470,7 @@ export default async function EpisodePage({ params }) {
                   {metaItems.join(" · ")}
                 </div>
 
-                <HostStrip hostKeys={ep.hostKeys} />
+                <HostStrip hostKeys={ep.hostKeys} guests={bfeScorecard?.guests || []} />
 
                 {tmdbId && genres.length ? (
                   <div className="mt-3 hidden sm:flex flex-wrap gap-1.5">
@@ -746,6 +760,14 @@ export default async function EpisodePage({ params }) {
                   <div>Episode length</div>
                   <div className="text-zinc-200">{ep.durationPretty || "—"}</div>
                 </div>
+                {bfeScorecard?.guests?.length ? (
+                  <div className="flex items-center justify-between gap-3">
+                    <div>Guest{bfeScorecard.guests.length === 1 ? "" : "s"}</div>
+                    <div className="text-right text-amber-300">
+                      {bfeScorecard.guests.map((g) => g.name).join(", ")}
+                    </div>
+                  </div>
+                ) : null}
               </div>
             </section>
           </aside>

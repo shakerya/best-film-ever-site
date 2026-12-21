@@ -117,6 +117,19 @@ export default async function Home() {
       ? String(resolved.movie.release_date).slice(0, 4)
       : "";
 
+    const guestNames = Array.isArray(scoreMeta?.guests)
+      ? scoreMeta.guests.map((g) => String(g?.name || "").trim()).filter(Boolean)
+      : [];
+    const guestAliasTokens = guestNames
+      .map((gn) => {
+        const l = gn.toLowerCase();
+        if (l.includes("deguzman")) return "jdg";
+        if (l.includes("bergerfroind")) return "shy guy";
+        if (l.includes("bruce")) return "rev bruce";
+        return "";
+      })
+      .filter(Boolean);
+
     return {
       slug: ep.slug,
       title: rawTitle,
@@ -126,12 +139,13 @@ export default async function Home() {
       dateLabel: prettyDateStable(ep.isoDate),
       durationPretty: ep.durationPretty || "",
       hostKeys: Array.isArray(ep.hostKeys) ? ep.hostKeys : [],
+      guestNames,
       tmdbPoster,
       rssCover,
       year,
       combinedScore: scoreMeta?.combinedScore ?? null,
       excerpt: idx < 3 ? decodeEntities(ep.descriptionText || "").slice(0, 120) : "",
-      searchHay: `${rawTitle} ${displayTitle} ${year}`.toLowerCase(),
+      searchHay: `${rawTitle} ${displayTitle} ${year} ${guestNames.join(" ")} ${guestAliasTokens.join(" ")}`.toLowerCase(),
     };
   });
 

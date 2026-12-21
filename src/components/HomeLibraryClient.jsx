@@ -31,19 +31,31 @@ function HostAvatar({ host, sizeClass = "h-4 w-4 text-[9px]", ringClass = "ring-
   );
 }
 
-function HostRow({ keys, max = 4 }) {
+function HostRow({ keys, guests = [], max = 4 }) {
   const list = hostsForKeys(keys).slice(0, max);
-  if (!list.length) return null;
+  const cleanGuests = Array.isArray(guests) ? guests.filter(Boolean) : [];
+  if (!list.length && !cleanGuests.length) return null;
+
+  const hostNamesStr = list.map((h) => h.name).join(", ");
+  const guestLabel = cleanGuests.length ? `+ ${cleanGuests.join(", ")}` : "";
 
   return (
     <div className="mt-1.5 flex items-center gap-1.5 min-w-0">
-      <div className="flex -space-x-1.5 shrink-0">
-        {list.map((h) => (
-          <HostAvatar key={h.key} host={h} />
-        ))}
-      </div>
+      {list.length > 0 ? (
+        <div className="flex -space-x-1.5 shrink-0">
+          {list.map((h) => (
+            <HostAvatar key={h.key} host={h} />
+          ))}
+        </div>
+      ) : null}
       <span className="truncate text-[10px] sm:text-[11px] text-zinc-400">
-        {list.map((h) => h.name).join(", ")}
+        {hostNamesStr}
+        {guestLabel ? (
+          <span className="text-amber-300/90 font-medium">
+            {hostNamesStr ? " " : ""}
+            {guestLabel}
+          </span>
+        ) : null}
       </span>
     </div>
   );
@@ -109,7 +121,7 @@ function PosterTile({ ep }) {
           <div className="mt-0.5 line-clamp-2 text-sm sm:text-[15px] font-semibold leading-snug text-white drop-shadow">
             {ep.displayTitle}
           </div>
-          <HostRow keys={ep.hostKeys} max={4} />
+          <HostRow keys={ep.hostKeys} guests={ep.guestNames} max={4} />
         </div>
       </div>
     </Link>
@@ -180,7 +192,7 @@ function FeaturedCard({ ep }) {
         </div>
 
         <div className="mt-2 flex items-center justify-between gap-2 min-w-0">
-          <HostRow keys={ep.hostKeys} max={4} />
+          <HostRow keys={ep.hostKeys} guests={ep.guestNames} max={4} />
           {ep.combinedScore ? (
             <span className="shrink-0 rounded-full bg-amber-300/10 px-2 py-0.5 text-[11px] font-semibold text-amber-300 ring-1 ring-amber-300/25">
               ★ {ep.combinedScore.toFixed(2)}
@@ -196,8 +208,25 @@ export default function HomeLibraryClient({ episodes = [], featured = [] }) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all"); // all | full | extras
   const [host, setHost] = useState("all");
+  const [guest, setGuest] = useState("all"); // all | any | <guestName>
   const [sort, setSort] = useState("newest"); // newest | oldest | score
   const [page, setPage] = useState(1);
+
+  const guestOptions = useMemo(() => {
+    const counts = new Map();
+    let withGuestsTotal = 0;
+    for (const ep of episodes) {
+      const gList = Array.isArray(ep.guestNames) ? ep.guestNames : [];
+      if (gList.length > 0) withGuestsTotal += 1;
+      for (const g of gList) {
+        counts.set(g, (counts.get(g) || 0) + 1);
+      }
+    }
+    const sorted = Array.from(counts.entries()).sort(
+      (a, b) => b[1] - a[1] || a[0].localeCompare(b[0])
+    );
+    return { withGuestsTotal, sorted };
+  }, [episodes]);
 
   const filtered = useMemo(() => {
     let working =
@@ -209,6 +238,14 @@ export default function HomeLibraryClient({ episodes = [], featured = [] }) {
 
     if (host !== "all") {
       working = working.filter((ep) => Array.isArray(ep.hostKeys) && ep.hostKeys.includes(host));
+    }
+
+    if (guest === "any") {
+      working = working.filter((ep) => Array.isArray(ep.guestNames) && ep.guestNames.length > 0);
+    } else if (guest !== "all") {
+      working = working.filter(
+        (ep) => Array.isArray(ep.guestNames) && ep.guestNames.includes(guest)
+      );
     }
 
     const qLower = query.trim().toLowerCase();
@@ -227,7 +264,7 @@ export default function HomeLibraryClient({ episodes = [], featured = [] }) {
     }
 
     return working;
-  }, [episodes, filter, host, query, sort]);
+  }, [episodes, filter, host, guest, query, sort]);
 
   const total = filtered.length;
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -235,7 +272,13 @@ export default function HomeLibraryClient({ episodes = [], featured = [] }) {
   const start = (p - 1) * PAGE_SIZE;
   const pageItems = filtered.slice(start, start + PAGE_SIZE);
 
-  const showFeatured = !query.trim() && host === "all" && filter === "all" && sort === "newest" && p === 1;
+  const showFeatured =
+    !query.trim() &&
+    host === "all" &&
+    guest === "all" &&
+    filter === "all" &&
+    sort === "newest" &&
+    p === 1;
 
   return (
     <>
@@ -272,7 +315,7 @@ export default function HomeLibraryClient({ episodes = [], featured = [] }) {
                 setQuery(e.target.value);
                 setPage(1);
               }}
-              placeholder={`Search ${episodes.length} episodes…`}
+              placeholder={`Search ${episodes.length} episodes, movies, or guests…`}
               className="w-full rounded-xl bg-zinc-950/80 px-3.5 py-2 sm:py-2.5 text-sm text-white placeholder:text-zinc-500 ring-1 ring-white/[0.08] focus:outline-none focus:ring-white/25"
             />
             {query ? (
@@ -339,39 +382,86 @@ export default function HomeLibraryClient({ episodes = [], featured = [] }) {
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            <button
-              type="button"
-              onClick={() => {
-                setHost("all");
-                setPage(1);
-              }}
-              className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium transition ${
-                host === "all"
-                  ? "bg-white/15 text-white ring-1 ring-white/30"
-                  : "text-zinc-400 ring-1 ring-white/[0.06] hover:bg-white/[0.06] hover:text-white"
-              }`}
-            >
-              All Hosts
-            </button>
-            {HOSTS.map((h) => (
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               <button
-                key={h.key}
                 type="button"
                 onClick={() => {
-                  setHost(h.key);
+                  setHost("all");
                   setPage(1);
                 }}
-                className={`shrink-0 inline-flex items-center gap-1.5 whitespace-nowrap rounded-full pl-1.5 pr-2.5 py-1 text-xs font-medium transition ${
-                  host === h.key
-                    ? "bg-white/15 text-white ring-1 ring-white/35"
+                className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium transition ${
+                  host === "all"
+                    ? "bg-white/15 text-white ring-1 ring-white/30"
                     : "text-zinc-400 ring-1 ring-white/[0.06] hover:bg-white/[0.06] hover:text-white"
                 }`}
               >
-                <HostAvatar host={h} sizeClass="h-4 w-4 text-[9px]" ringClass="ring-1 ring-white/15" />
-                {h.name}
+                All Hosts
               </button>
-            ))}
+              {HOSTS.map((h) => (
+                <button
+                  key={h.key}
+                  type="button"
+                  onClick={() => {
+                    setHost(h.key);
+                    setPage(1);
+                  }}
+                  className={`shrink-0 inline-flex items-center gap-1.5 whitespace-nowrap rounded-full pl-1.5 pr-2.5 py-1 text-xs font-medium transition ${
+                    host === h.key
+                      ? "bg-white/15 text-white ring-1 ring-white/35"
+                      : "text-zinc-400 ring-1 ring-white/[0.06] hover:bg-white/[0.06] hover:text-white"
+                  }`}
+                >
+                  <HostAvatar host={h} sizeClass="h-4 w-4 text-[9px]" ringClass="ring-1 ring-white/15" />
+                  {h.name}
+                </button>
+              ))}
+            </div>
+
+            {guestOptions.sorted.length > 0 ? (
+              <div className="flex items-center gap-2 shrink-0">
+                <select
+                  aria-label="Filter by guest"
+                  value={guest}
+                  onChange={(e) => {
+                    setGuest(e.target.value);
+                    setPage(1);
+                  }}
+                  className={`w-full sm:w-auto max-w-full rounded-full px-3 py-1 text-xs font-medium transition focus:outline-none ${
+                    guest !== "all"
+                      ? "bg-amber-300/15 text-amber-200 ring-1 ring-amber-300/40"
+                      : "bg-zinc-950 text-zinc-300 ring-1 ring-white/[0.10] hover:ring-white/20"
+                  }`}
+                >
+                  <option value="all" className="bg-zinc-950 text-white">
+                    Guests: All
+                  </option>
+                  <option value="any" className="bg-zinc-950 text-white">
+                    Any Guest / BFF ({guestOptions.withGuestsTotal})
+                  </option>
+                  {guestOptions.sorted.map(([gName, cnt]) => (
+                    <option key={gName} value={gName} className="bg-zinc-950 text-white">
+                      {gName} ({cnt})
+                    </option>
+                  ))}
+                </select>
+                {host !== "all" || guest !== "all" || filter !== "all" || query ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setHost("all");
+                      setGuest("all");
+                      setFilter("all");
+                      setQuery("");
+                      setPage(1);
+                    }}
+                    className="shrink-0 text-[11px] text-zinc-400 hover:text-white transition"
+                  >
+                    Reset
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
           </div>
         </div>
 
