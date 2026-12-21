@@ -1,8 +1,10 @@
 // src/app/api/beetroot/route.js
 import crypto from "node:crypto";
 import { cookies } from "next/headers";
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
+import { revalidatePath } from "next/cache";
 import {
+  readBfeState,
   writeBfeState,
   computeBeetrootSummary,
   buildVoterFingerprints,
@@ -56,7 +58,20 @@ export async function POST(req) {
       userAgent,
     });
 
-    let filmTitle = filmId;
+    // Verify film exists & is open BEFORE writing to Redis
+    const preState = await readBfeState({ fresh: true });
+    const preFilm = (preState.schedule || []).find((s) => s.id === filmId);
+    if (!preFilm) {
+      return NextResponse.json({ ok: false, error: "Film not found in schedule." }, { status: 404 });
+    }
+    if (preFilm.status === "closed") {
+      return NextResponse.json(
+        { ok: false, error: "This episode's Beetroot Metric poll has closed." },
+        { status: 400 }
+      );
+    }
+
+    let filmTitle = preFilm.title || filmId;
     let isClosed = false;
     let alreadySameChoice = false;
     let switchedFrom = "";
@@ -64,13 +79,11 @@ export async function POST(req) {
     const nextState = await writeBfeState(
       (draft) => {
         const film = draft.schedule.find((s) => s.id === filmId);
-        if (film) {
-          filmTitle = film.title;
-          if (film.status === "closed") {
-            isClosed = true;
-            return draft;
-          }
+        if (!film || film.status === "closed") {
+          isClosed = true;
+          return draft;
         }
+        filmTitle = film.title;
 
         if (!draft.beetroot[filmId]) {
           draft.beetroot[filmId] = {
@@ -145,22 +158,21 @@ export async function POST(req) {
     }
 
     if (!alreadySameChoice || comment) {
-      await forwardToGoogleSheetWebhook("beetroot_vote", {
-        filmId,
-        filmTitle,
-        choice,
-        switchedFrom,
-        name,
-        comment,
+      revalidatePath("/");
+      revalidatePath("/fifth-seat/opengraph-image");
+      after(async () => {
+        await forwardToGoogleSheetWebhook("beetroot_vote", {
+          filmId,
+          filmTitle,
+          choice,
+          switchedFrom,
+          name,
+          comment,
+        });
       });
     }
 
-    const rawSummary = computeBeetrootSummary(nextState.beetroot[filmId]);
-    // Strip internal voterKey before returning public comments to client
-    const summary = {
-      ...rawSummary,
-      comments: (rawSummary.comments || []).map(({ voterKey: _vk, ...rest }) => rest),
-    };
+    const summary = computeBeetrootSummary(nextState.beetroot[filmId]);
 
     const res = NextResponse.json({
       ok: true,

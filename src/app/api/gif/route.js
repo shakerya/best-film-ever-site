@@ -1,11 +1,31 @@
 // src/app/api/gif/route.js
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
+import { revalidatePath } from "next/cache";
 import {
   readBfeState,
   writeBfeState,
+  checkRateLimit,
   forwardToGoogleSheetWebhook,
 } from "@/lib/bfeStore";
 import { coerceDirectGifUrl, normalizeGifKey } from "@/lib/bfeShared";
+
+function getClientIp(req) {
+  return (
+    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    req.headers.get("x-real-ip")?.trim() ||
+    "unknown"
+  );
+}
+
+function findGifRoundById(rounds = [], roundId = "") {
+  const id = String(roundId || "").trim();
+  if (!id) return null;
+  return (
+    rounds.find((r) => r.id === id) ||
+    rounds.find((r) => r.epNum && `ep-${r.epNum}` === id) ||
+    null
+  );
+}
 
 function normalizeSecretWord(w) {
   return String(w || "")
@@ -67,6 +87,16 @@ export async function GET(req) {
   const q = String(searchParams.get("q") || "").trim();
 
   if (q) {
+    const rl = await checkRateLimit(`gif_search:${getClientIp(req)}`, {
+      limit: 40,
+      windowSec: 60,
+    });
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { ok: false, results: [], error: "Too many searches — slow down for a few seconds." },
+        { status: 429 }
+      );
+    }
     // 1) Optional Giphy API key if configured
     const giphyKey = process.env.GIPHY_API_KEY || "";
     if (giphyKey) {
@@ -111,12 +141,12 @@ export async function GET(req) {
     }
   }
 
-  // Redact active secret word on public GET
+  // Redact active secret word & never expose word inside round id on public GET
   const state = await readBfeState();
   const safeRounds = (state.gifRounds || []).map((r) =>
     r.status === "open"
       ? {
-          id: r.id,
+          id: r.epNum ? `ep-${r.epNum}` : r.id,
           epNum: r.epNum,
           filmTitle: r.filmTitle,
           hint: r.hint,
@@ -136,10 +166,20 @@ export async function POST(req) {
     const action = String(body?.action || "submit");
 
     if (action === "unlock") {
+      const rl = await checkRateLimit(`gif_unlock:${getClientIp(req)}`, {
+        limit: 25,
+        windowSec: 600,
+      });
+      if (!rl.allowed) {
+        return NextResponse.json(
+          { ok: false, error: "Too many word guesses. Try again in a few minutes." },
+          { status: 429 }
+        );
+      }
       const roundId = String(body?.roundId || "").trim();
       const guess = String(body?.word || "").trim();
       const state = await readBfeState({ fresh: true });
-      const round = (state.gifRounds || []).find((r) => r.id === roundId);
+      const round = findGifRoundById(state.gifRounds, roundId);
       if (!round) {
         return NextResponse.json({ ok: false, error: "Round not found." }, { status: 404 });
       }
@@ -182,9 +222,15 @@ export async function POST(req) {
     }
 
     const state = await readBfeState({ fresh: true });
-    const round = (state.gifRounds || []).find((r) => r.id === roundId);
+    const round = findGifRoundById(state.gifRounds, roundId);
     if (!round) {
       return NextResponse.json({ ok: false, error: "Round not found." }, { status: 404 });
+    }
+    if (round.status === "closed") {
+      return NextResponse.json(
+        { ok: false, error: "This GIF of the Week round has closed." },
+        { status: 400 }
+      );
     }
 
     if (!wordsMatch(word, round.randomWord)) {
@@ -219,23 +265,46 @@ export async function POST(req) {
     };
 
     let updatedRound = null;
+    let duplicateHit = null;
     await writeBfeState(
       (draft) => {
-        const targetRound = draft.gifRounds.find((r) => r.id === roundId);
-        if (targetRound) {
+        const targetRound = findGifRoundById(draft.gifRounds, roundId);
+        if (targetRound && targetRound.status !== "closed") {
+          const dupInLock = (targetRound.entries || []).find(
+            (existing) => normalizeGifKey(existing.gifUrl) === incomingKey
+          );
+          if (dupInLock) {
+            duplicateHit = dupInLock;
+            return draft;
+          }
           targetRound.entries = [...(targetRound.entries || []), newEntry];
           updatedRound = targetRound;
         }
         return draft;
       },
-      { type: "gif_entry", roundId, name, handle, gifUrl, caption }
+      { type: "gif_entry", roundId: round.id, name, handle, gifUrl, caption }
     );
 
-    await forwardToGoogleSheetWebhook("gif_entry", {
-      roundId,
-      filmTitle: round.filmTitle,
-      randomWord: round.randomWord,
-      ...newEntry,
+    if (duplicateHit) {
+      return NextResponse.json(
+        {
+          ok: false,
+          duplicate: true,
+          error: `Duplicate GIF blocked: ${duplicateHit.name} already claimed that exact GIF. Pick another so you don’t get disqualified on air!`,
+        },
+        { status: 409 }
+      );
+    }
+
+    revalidatePath("/gif");
+
+    after(async () => {
+      await forwardToGoogleSheetWebhook("gif_entry", {
+        roundId: round.id,
+        filmTitle: round.filmTitle,
+        randomWord: round.randomWord,
+        ...newEntry,
+      });
     });
 
     return NextResponse.json({

@@ -20,12 +20,24 @@ export default function AdminClient() {
   const [copiedKey, setCopiedKey] = useState("");
   const [syncingRss, setSyncingRss] = useState(false);
   const [syncStatusMsg, setSyncStatusMsg] = useState("");
+  const [actionNotice, setActionNotice] = useState("");
+  const [savingScores, setSavingScores] = useState(false);
+  const [gifThreadInput, setGifThreadInput] = useState("");
 
-  const [calcHosts, setCalcHosts] = useState({ ian: "", liam: "", megan: "", kevin: "", guest: "" });
+  const [calcHosts, setCalcHosts] = useState({
+    ian: "",
+    liam: "",
+    megan: "",
+    georgia: "",
+    kevin: "",
+    guestName: "",
+    guest: "",
+  });
 
   const [tmdbSearch, setTmdbSearch] = useState("");
   const [tmdbResults, setTmdbResults] = useState([]);
   const [newFilm, setNewFilm] = useState({
+    id: "",
     title: "",
     year: "",
     tmdbId: "",
@@ -58,6 +70,9 @@ export default function AdminClient() {
       setData(json);
       setEvergreenUrl(json.evergreenGoogleForm?.baseUrl || "");
       setEvergreenEntryId(json.evergreenGoogleForm?.filmEntryId || "entry.1000001");
+      const openGif =
+        (json.gifRounds || []).find((r) => r.status === "open") || (json.gifRounds || [])[0];
+      if (openGif) setGifThreadInput(openGif.threadTweetUrl || "");
       if (!selectedFilmId && json.schedule?.length) {
         const open = json.schedule.find((s) => s.status === "open") || json.schedule[0];
         setSelectedFilmId(open.id);
@@ -88,6 +103,9 @@ export default function AdminClient() {
         setData(j);
         setEvergreenUrl(j.evergreenGoogleForm?.baseUrl || "");
         setEvergreenEntryId(j.evergreenGoogleForm?.filmEntryId || "entry.1000001");
+        const openGif =
+          (j.gifRounds || []).find((r) => r.status === "open") || (j.gifRounds || [])[0];
+        if (openGif) setGifThreadInput(openGif.threadTweetUrl || "");
         if (j.schedule?.length) {
           const open = j.schedule.find((s) => s.status === "open") || j.schedule[0];
           setSelectedFilmId((prev) => prev || open.id);
@@ -99,22 +117,80 @@ export default function AdminClient() {
     };
   }, []);
 
+  async function postAdmin(payload, successMsg = "") {
+    setActionNotice("");
+    try {
+      const res = await fetch("/api/admin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-bfe-passcode": passcode },
+        body: JSON.stringify(payload),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.ok) {
+        setActionNotice(json.error || "Action failed — please try again.");
+        return false;
+      }
+      if (successMsg) setActionNotice(successMsg);
+      await loadAdminData(passcode);
+      return true;
+    } catch {
+      setActionNotice("Network error saving changes.");
+      return false;
+    }
+  }
+
   async function toggleRead(filmId, entryId) {
-    await fetch("/api/admin", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-bfe-passcode": passcode },
-      body: JSON.stringify({ action: "toggle_read", filmId, entryId }),
-    });
-    loadAdminData(passcode);
+    await postAdmin({ action: "toggle_read", filmId, entryId });
+  }
+
+  async function deleteFifthSeat(filmId, entryId, name) {
+    if (!window.confirm(`Remove Fifth-Seat entry from ${name}?`)) return;
+    await postAdmin({ action: "delete_fifth_seat", filmId, entryId }, "Fifth-Seat entry removed.");
+  }
+
+  async function deleteBeetrootComment(filmId, commentId) {
+    if (!window.confirm("Remove this listener comment?")) return;
+    await postAdmin({ action: "delete_beetroot_comment", filmId, commentId }, "Comment removed.");
   }
 
   async function crownGif(roundId, entryId) {
-    await fetch("/api/admin", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-bfe-passcode": passcode },
-      body: JSON.stringify({ action: "crown_gif", roundId, entryId }),
-    });
-    loadAdminData(passcode);
+    await postAdmin({ action: "crown_gif", roundId, entryId }, "GIF winner updated.");
+  }
+
+  async function deleteGifEntry(roundId, entryId, name) {
+    if (!window.confirm(`Remove GIF entry from ${name}?`)) return;
+    await postAdmin({ action: "delete_gif_entry", roundId, entryId }, "GIF entry removed.");
+  }
+
+  async function saveGifThreadUrl(roundId) {
+    await postAdmin(
+      { action: "set_gif_thread", roundId, threadTweetUrl: gifThreadInput.trim() },
+      "X thread URL saved."
+    );
+  }
+
+  async function handleDownloadCsv() {
+    setActionNotice("");
+    try {
+      const res = await fetch("/api/admin?export=csv", {
+        headers: { "x-bfe-passcode": passcode },
+      });
+      if (!res.ok) {
+        setActionNotice("Could not download CSV backup.");
+        return;
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `bfe-submissions-backup-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch {
+      setActionNotice("Network error downloading CSV.");
+    }
   }
 
   async function searchTmdb() {
@@ -129,12 +205,19 @@ export default function AdminClient() {
   async function handleSaveNewFilm(e) {
     e.preventDefault();
     if (!newFilm.title.trim()) return;
-    await fetch("/api/admin", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-bfe-passcode": passcode },
-      body: JSON.stringify({ action: "upsert_schedule", film: newFilm }),
-    });
+    const ok = await postAdmin(
+      {
+        action: "upsert_schedule",
+        film: {
+          ...newFilm,
+          makePrimaryOpen: newFilm.status === "open" && newFilm.makePrimaryOpen,
+        },
+      },
+      newFilm.id ? `Updated "${newFilm.title}".` : `Saved "${newFilm.title}" to schedule.`
+    );
+    if (!ok) return;
     setNewFilm({
+      id: "",
       title: "",
       year: "",
       tmdbId: "",
@@ -148,27 +231,78 @@ export default function AdminClient() {
       makePrimaryOpen: true,
     });
     setTmdbResults([]);
-    loadAdminData(passcode);
   }
 
   async function handleSaveEvergreen(e) {
     e.preventDefault();
-    await fetch("/api/admin", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-bfe-passcode": passcode },
-      body: JSON.stringify({
+    await postAdmin(
+      {
         action: "save_evergreen_form",
         baseUrl: evergreenUrl,
         filmEntryId: evergreenEntryId,
-      }),
-    });
-    loadAdminData(passcode);
+      },
+      "Evergreen Google Form settings saved."
+    );
+  }
+
+  async function handleSaveOfficialScores(film) {
+    if (!film?.episodeNum) {
+      setActionNotice("This film needs an Episode # before saving scores to the Leaderboard.");
+      return;
+    }
+    setSavingScores(true);
+    await postAdmin(
+      {
+        action: "save_episode_scores",
+        episodeNum: film.episodeNum,
+        filmId: film.id,
+        hosts: {
+          ian: calcHosts.ian,
+          liam: calcHosts.liam,
+          megan: calcHosts.megan,
+          georgia: calcHosts.georgia,
+          kevin: calcHosts.kevin,
+        },
+        guestName: calcHosts.guestName || (calcHosts.guest ? "Guest" : ""),
+        guestScore: calcHosts.guest,
+      },
+      `Published official scores for Ep ${film.episodeNum} (${film.title}) to Leaderboard.`
+    );
+    setSavingScores(false);
   }
 
   function copyText(key, text) {
-    navigator.clipboard.writeText(text);
-    setCopiedKey(key);
-    setTimeout(() => setCopiedKey(""), 2200);
+    const done = () => {
+      setCopiedKey(key);
+      setTimeout(() => setCopiedKey(""), 2200);
+    };
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(text).then(done).catch(() => {
+        try {
+          const ta = document.createElement("textarea");
+          ta.value = text;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand("copy");
+          ta.remove();
+          done();
+        } catch {
+          setActionNotice("Copy failed — select and copy text manually.");
+        }
+      });
+    } else {
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        ta.remove();
+        done();
+      } catch {
+        setActionNotice("Copy failed — select and copy text manually.");
+      }
+    }
   }
 
   if (!authed) {
@@ -210,13 +344,24 @@ export default function AdminClient() {
   const schedule = data?.schedule || [];
   const activeFilm = schedule.find((s) => s.id === selectedFilmId) || schedule[0];
   const latestAiredFilm = schedule.find((s) => s.status === "closed") || schedule[1] || activeFilm;
-  const activeGifRound = (data?.gifRounds || [])[0] || null;
-  const magicKey = data?.patronAccessKey || "flippityflop";
-  const magicUrl = `https://www.bestfilmeverpod.fyi/fifth-seat?key=${magicKey}`;
+  const activeGifRound =
+    (data?.gifRounds || []).find((r) => r.status === "open") || (data?.gifRounds || [])[0] || null;
+  const magicKey = data?.patronAccessKey || "";
+  const magicUrl = magicKey
+    ? `https://www.bestfilmeverpod.fyi/fifth-seat?key=${encodeURIComponent(magicKey)}`
+    : "https://www.bestfilmeverpod.fyi/fifth-seat";
 
-  const enteredHostNums = Object.values(calcHosts)
+  const enteredHostNums = [
+    calcHosts.ian,
+    calcHosts.liam,
+    calcHosts.megan,
+    calcHosts.georgia,
+    calcHosts.kevin,
+    calcHosts.guest,
+  ]
+    .filter((v) => String(v).trim() !== "")
     .map((v) => Number.parseFloat(v))
-    .filter((n) => Number.isFinite(n) && n > 0);
+    .filter((n) => Number.isFinite(n) && n >= 0 && n <= 10);
   const fifthAvg = activeFilm?.fifthSummary?.average;
   const allChairs = [
     ...enteredHostNums,
@@ -263,8 +408,8 @@ export default function AdminClient() {
       xIntent: true,
       text: [
         `Official #BFERandomWord GIF of the Week thread for Episode ${
-          activeGifRound?.epNum || 358
-        }: ${activeGifRound?.filmTitle || "Gangs of New York"}!`,
+          activeGifRound?.epNum || ""
+        }: ${activeGifRound?.filmTitle || "this week's film"}!`,
         ``,
         `Listen until the Endgame for this week's secret random word, then reply below with your best GIF — or enter in the arena (with duplicate-GIF protection!):`,
         `https://www.bestfilmeverpod.fyi/gif`,
@@ -279,8 +424,8 @@ export default function AdminClient() {
       why: "Drives listeners to play The Age Game & Money, Money, Money right alongside the episode.",
       xIntent: true,
       text: [
-        `Episode ${latestAiredFilm?.episodeNum || 358} — ${
-          latestAiredFilm?.title || "Gangs of New York"
+        `Episode ${latestAiredFilm?.episodeNum || ""} — ${
+          latestAiredFilm?.title || "our latest film"
         } is out now wherever you get your podcasts!`,
         ``,
         `Listen in, see how the Patron Fifth-Seat shook up the Official BFE Score, and try to beat us at the Age Game & Money, Money, Money before the Endgame:`,
@@ -290,12 +435,12 @@ export default function AdminClient() {
     },
     {
       key: "patreon_post",
-      badge: "PATREON POST • REACHES ALL 33 PATRONS",
+      badge: "PATREON POST • REACHES ALL PATRONS",
       title: `4. Patreon Fifth-Seat Call (${filmWithYear})`,
-      why: "Unlocks the ~10+ paying Patreon members who aren't in the X group chat using a 1-click Magic Link that remembers their browser for 1 year.",
+      why: "Reaches Patreon members who aren't in the X group chat using a 1-click Magic Link that remembers their browser for 1 year.",
       patreonLink: true,
       text: [
-        `Fifth-Seats are open for Episode ${activeFilm?.episodeNum || 359}: ${filmWithYear}!`,
+        `Fifth-Seats are open for Episode ${activeFilm?.episodeNum || ""}: ${filmWithYear}!`,
         activeFilm?.pickNote ? `(${activeFilm.pickNote})` : null,
         ``,
         `Remember: the Patron Fifth-Seat average counts as ONE full equal co-host chair in our Official BFE Score — even if you haven't rewatched it in years, memory scores and 1-sentence takes are always welcome!`,
@@ -313,7 +458,7 @@ export default function AdminClient() {
       key: "x_group_midweek",
       badge: "BFE PATREON X GROUP CHAT • MIDWEEK",
       title: `5. X Group Chat Fifth-Seat Drop (${filmWithYear})`,
-      why: "Clean single link for the 23-member X chat. Tip: rename the group header to 'BFE Patreon • bestfilmeverpod.fyi' so the link stays pinned at the top of everyone's phone!",
+      why: "Clean single link for the Patreon X chat. Tip: rename the group header to 'BFE Patreon • bestfilmeverpod.fyi' so the link stays pinned at the top.",
       xGroupLink: true,
       text: [
         `Fifth-Seats are open for next week's film: ${filmWithYear}!`,
@@ -352,12 +497,13 @@ export default function AdminClient() {
             Ian & Georgia Producer Hub
           </h1>
           <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-zinc-400">
-            <a
-              href={`/api/admin?export=csv&key=${encodeURIComponent(passcode)}`}
+            <button
+              type="button"
+              onClick={handleDownloadCsv}
               className="rounded-full bg-white/[0.06] px-3 py-1 hover:text-white ring-1 ring-white/10 transition"
             >
               Download CSV Backup ↓
-            </a>
+            </button>
             {data?.googleSheetUrl ? (
               <a
                 href={data.googleSheetUrl}
@@ -407,6 +553,9 @@ export default function AdminClient() {
             </button>
             {syncStatusMsg ? (
               <span className="text-[11px] text-emerald-300">{syncStatusMsg}</span>
+            ) : null}
+            {actionNotice ? (
+              <span className="text-[11px] text-amber-300">{actionNotice}</span>
             ) : null}
           </div>
         </div>
@@ -584,7 +733,7 @@ export default function AdminClient() {
 
                 <div className="flex items-center justify-between px-1 text-[11px] text-zinc-500">
                   <span>From bestfilmeverpod.fyi</span>
-                  <span>💬 6 · 🔁 9 · ❤️ 28</span>
+                  <span>6 replies · 9 reposts · 28 likes</span>
                 </div>
               </div>
             </div>
@@ -604,7 +753,7 @@ export default function AdminClient() {
                 </li>
                 <li>
                   <strong className="text-white">2. Pin 1 Post on Patreon:</strong> Pin Template #4
-                  on Patreon once so the ~10+ non-X patrons always have the Magic Unlock Link.
+                  on Patreon once so Patrons who aren’t on X always have the Magic Unlock Link.
                 </li>
                 <li>
                   <strong className="text-white">3. @bestfilmeverpod Bio Link:</strong> Point the X
@@ -634,11 +783,12 @@ export default function AdminClient() {
                 air.
               </p>
 
-              <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
+              <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
                 {[
                   ["ian", "Ian"],
                   ["liam", "Liam"],
                   ["megan", "Megs"],
+                  ["georgia", "Georgia"],
                   ["kevin", "Kev"],
                   ["guest", "Guest"],
                 ].map(([key, label]) => (
@@ -660,7 +810,19 @@ export default function AdminClient() {
                 ))}
               </div>
 
-              <div className="flex items-center justify-between rounded-2xl bg-zinc-950 px-4 py-3 ring-1 ring-amber-300/30">
+              {String(calcHosts.guest).trim() !== "" ? (
+                <input
+                  type="text"
+                  value={calcHosts.guestName}
+                  onChange={(e) =>
+                    setCalcHosts((prev) => ({ ...prev, guestName: e.target.value }))
+                  }
+                  placeholder="Optional guest name (e.g. Hermes, Amy)…"
+                  className="w-full rounded-xl bg-zinc-950 px-3 py-2 text-xs text-white placeholder:text-zinc-500 ring-1 ring-white/10"
+                />
+              ) : null}
+
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-zinc-950 px-4 py-3 ring-1 ring-amber-300/30">
                 <span className="text-xs font-medium text-zinc-300">
                   Official Combined Score ({allChairs.length} equal chairs):
                 </span>
@@ -668,6 +830,19 @@ export default function AdminClient() {
                   {liveCombinedMean ? `${liveCombinedMean} / 10` : "—"}
                 </span>
               </div>
+
+              {enteredHostNums.length > 0 && activeFilm?.episodeNum ? (
+                <button
+                  type="button"
+                  disabled={savingScores}
+                  onClick={() => handleSaveOfficialScores(activeFilm)}
+                  className="w-full rounded-full bg-white/[0.08] py-2 text-xs font-medium text-white ring-1 ring-white/15 hover:bg-white/15 disabled:opacity-50 transition"
+                >
+                  {savingScores
+                    ? "Publishing scores…"
+                    : `Publish Ep ${activeFilm.episodeNum} Scores to Leaderboard`}
+                </button>
+              ) : null}
             </div>
 
             <div className="rounded-3xl bg-zinc-900/60 p-6 ring-1 ring-white/[0.08] space-y-3">
@@ -695,11 +870,24 @@ export default function AdminClient() {
                   </div>
                 ))}
               </div>
-              <div className="space-y-2 max-h-32 overflow-y-auto">
+              <div className="space-y-2 max-h-36 overflow-y-auto">
                 {(activeFilm.beetSummary.comments || []).map((c) => (
-                  <div key={c.id} className="rounded-xl bg-zinc-950 px-3 py-2 text-xs">
-                    <strong className="text-white">{c.name}:</strong>{" "}
-                    <span className="text-zinc-300">{c.comment}</span>
+                  <div
+                    key={c.id}
+                    className="flex items-start justify-between gap-2 rounded-xl bg-zinc-950 px-3 py-2 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <strong className="text-white">{c.name}:</strong>{" "}
+                      <span className="text-zinc-300">{c.comment}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => deleteBeetrootComment(activeFilm.id, c.id)}
+                      className="shrink-0 text-[10px] text-zinc-500 hover:text-rose-300 transition"
+                      title="Remove comment"
+                    >
+                      Delete
+                    </button>
                   </div>
                 ))}
               </div>
@@ -737,17 +925,27 @@ export default function AdminClient() {
                         </span>
                         <span className="text-base font-semibold text-white">{entry.name}</span>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => toggleRead(activeFilm.id, entry.id)}
-                        className={`rounded-full px-3.5 py-1 text-xs font-medium transition ${
-                          entry.readOnAir
-                            ? "bg-white/10 text-amber-300"
-                            : "bg-white text-zinc-950 font-semibold hover:bg-zinc-200"
-                        }`}
-                      >
-                        {entry.readOnAir ? "Read on Air ✓" : "Mark Read"}
-                      </button>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => toggleRead(activeFilm.id, entry.id)}
+                          className={`rounded-full px-3.5 py-1 text-xs font-medium transition ${
+                            entry.readOnAir
+                              ? "bg-white/10 text-amber-300"
+                              : "bg-white text-zinc-950 font-semibold hover:bg-zinc-200"
+                          }`}
+                        >
+                          {entry.readOnAir ? "Read on Air ✓" : "Mark Read"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => deleteFifthSeat(activeFilm.id, entry.id, entry.name)}
+                          className="rounded-full px-2.5 py-1 text-[11px] text-zinc-500 hover:text-rose-300 transition"
+                          title="Delete submission"
+                        >
+                          Delete
+                        </button>
+                      </div>
                     </div>
                     {entry.thoughts ? (
                       <p className="mt-3 text-sm leading-relaxed text-zinc-200">
@@ -768,17 +966,37 @@ export default function AdminClient() {
           </section>
 
           {activeGifRound ? (
-            <section className="rounded-3xl bg-zinc-900/60 p-6 ring-1 ring-white/[0.08]">
-              <h2 className="text-base font-semibold text-white">
-                Judge GIF of the Week — {activeGifRound.filmTitle} (Word: “
-                {activeGifRound.randomWord}”)
-              </h2>
+            <section className="rounded-3xl bg-zinc-900/60 p-6 ring-1 ring-white/[0.08] space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="text-base font-semibold text-white">
+                  Judge GIF of the Week — {activeGifRound.filmTitle} (Word: “
+                  {activeGifRound.randomWord}”)
+                </h2>
+              </div>
+
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <input
+                  type="url"
+                  value={gifThreadInput}
+                  onChange={(e) => setGifThreadInput(e.target.value)}
+                  placeholder="Optional: Paste this week's X #BFERandomWord thread URL…"
+                  className="flex-1 rounded-xl bg-zinc-950 px-3.5 py-2 text-xs text-white placeholder:text-zinc-500 ring-1 ring-white/10"
+                />
+                <button
+                  type="button"
+                  onClick={() => saveGifThreadUrl(activeGifRound.id)}
+                  className="shrink-0 rounded-xl bg-white/[0.08] px-4 py-2 text-xs font-medium text-white ring-1 ring-white/15 hover:bg-white/15 transition"
+                >
+                  Save X Thread Link
+                </button>
+              </div>
+
               {(activeGifRound.entries || []).length === 0 ? (
-                <p className="mt-2 text-xs text-zinc-400">
+                <p className="text-xs text-zinc-400">
                   No website GIF entries yet for “{activeGifRound.randomWord}”.
                 </p>
               ) : (
-                <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                   {(activeGifRound.entries || []).map((entry) => {
                     const isWinner = activeGifRound.winnerEntryId === entry.id;
                     return (
@@ -795,23 +1013,39 @@ export default function AdminClient() {
                           className="h-40 w-full object-cover"
                         />
                         <div className="p-3.5 flex items-center justify-between gap-2">
-                          <div>
-                            <div className="text-sm font-semibold text-white">{entry.name}</div>
+                          <div className="min-w-0">
+                            <div className="truncate text-sm font-semibold text-white">
+                              {entry.name}
+                            </div>
                             {entry.caption ? (
-                              <div className="text-xs text-zinc-400">{entry.caption}</div>
+                              <div className="text-xs text-zinc-400 line-clamp-2">
+                                {entry.caption}
+                              </div>
                             ) : null}
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => crownGif(activeGifRound.id, entry.id)}
-                            className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                              isWinner
-                                ? "bg-amber-300 text-zinc-950"
-                                : "bg-white/10 text-white hover:bg-white/20"
-                            }`}
-                          >
-                            {isWinner ? "Winner" : "Crown"}
-                          </button>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => crownGif(activeGifRound.id, entry.id)}
+                              className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                                isWinner
+                                  ? "bg-amber-300 text-zinc-950"
+                                  : "bg-white/10 text-white hover:bg-white/20"
+                              }`}
+                            >
+                              {isWinner ? "Winner" : "Crown"}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                deleteGifEntry(activeGifRound.id, entry.id, entry.name)
+                              }
+                              className="rounded-full px-2 py-1 text-[11px] text-zinc-500 hover:text-rose-300 transition"
+                              title="Remove GIF"
+                            >
+                              ×
+                            </button>
+                          </div>
                         </div>
                       </div>
                     );
@@ -929,24 +1163,161 @@ export default function AdminClient() {
                 className="w-full rounded-xl bg-zinc-950 px-3.5 py-2.5 text-xs text-white ring-1 ring-white/10"
               />
 
-              <input
-                type="text"
-                value={newFilm.randomWord}
-                onChange={(e) => setNewFilm((p) => ({ ...p, randomWord: e.target.value }))}
-                placeholder="Optional #BFERandomWord for GIF game"
-                className="w-full rounded-xl bg-zinc-950 px-3.5 py-2.5 text-xs text-white ring-1 ring-white/10"
-              />
+              <div className="grid grid-cols-2 gap-2">
+                <select
+                  value={newFilm.status}
+                  onChange={(e) => setNewFilm((p) => ({ ...p, status: e.target.value }))}
+                  className="rounded-xl bg-zinc-950 px-3.5 py-2.5 text-xs text-white ring-1 ring-white/10"
+                >
+                  <option value="open">Status: Open (Live Now)</option>
+                  <option value="upcoming">Status: Upcoming (Patron Slate)</option>
+                  <option value="closed">Status: Closed (Aired)</option>
+                </select>
+                <input
+                  type="text"
+                  value={newFilm.randomWord}
+                  onChange={(e) => setNewFilm((p) => ({ ...p, randomWord: e.target.value }))}
+                  placeholder="Optional #BFERandomWord"
+                  className="rounded-xl bg-zinc-950 px-3.5 py-2.5 text-xs text-white ring-1 ring-white/10"
+                />
+              </div>
 
-              <button
-                type="submit"
-                className="w-full rounded-full bg-white py-2.5 text-xs font-semibold text-zinc-950 hover:bg-zinc-200 transition"
-              >
-                Save to Fifth-Seat Slate →
-              </button>
+              <div className="flex gap-2">
+                <button
+                  type="submit"
+                  className="flex-1 rounded-full bg-white py-2.5 text-xs font-semibold text-zinc-950 hover:bg-zinc-200 transition"
+                >
+                  {newFilm.id ? "Update Film →" : "Save to Fifth-Seat Slate →"}
+                </button>
+                {newFilm.id ? (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setNewFilm({
+                        id: "",
+                        title: "",
+                        year: "",
+                        tmdbId: "",
+                        episodeNum: "",
+                        episodeDate: "",
+                        cutoffIso: "",
+                        pickNote: "",
+                        googleFormUrl: "",
+                        randomWord: "",
+                        status: "open",
+                        makePrimaryOpen: true,
+                      })
+                    }
+                    className="rounded-full bg-white/[0.08] px-4 py-2.5 text-xs text-zinc-300 hover:bg-white/15"
+                  >
+                    Cancel
+                  </button>
+                ) : null}
+              </div>
             </form>
           </section>
 
-          <section className="rounded-3xl bg-zinc-900/60 p-6 ring-1 ring-white/[0.08] space-y-4 h-fit">
+          <div className="space-y-6">
+            <section className="rounded-3xl bg-zinc-900/60 p-6 ring-1 ring-white/[0.08] space-y-3 h-fit">
+              <h2 className="text-base font-semibold text-white">
+                Manage Scheduled Films ({schedule.length})
+              </h2>
+              <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
+                {schedule.map((s) => (
+                  <div
+                    key={s.id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-zinc-950 p-3 ring-1 ring-white/[0.08]"
+                  >
+                    <div className="min-w-0">
+                      <div className="truncate text-xs font-semibold text-white">
+                        {s.episodeNum ? `EP ${s.episodeNum} · ` : ""}
+                        {s.title} {s.year ? `(${s.year})` : ""}
+                      </div>
+                      <div className="mt-0.5 text-[11px] text-zinc-400">
+                        <span
+                          className={
+                            s.status === "open"
+                              ? "text-amber-300 font-medium"
+                              : s.status === "upcoming"
+                                ? "text-sky-300"
+                                : "text-zinc-500"
+                          }
+                        >
+                          {s.status.toUpperCase()}
+                        </span>
+                        {s.episodeDate ? ` · ${s.episodeDate}` : ""}
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                      {s.status !== "open" ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            postAdmin(
+                              { action: "set_schedule_status", filmId: s.id, status: "open" },
+                              `Opened "${s.title}" as live film.`
+                            )
+                          }
+                          className="rounded-full bg-amber-300/15 px-2.5 py-1 font-medium text-amber-300 hover:bg-amber-300/25"
+                        >
+                          Set Open
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            postAdmin(
+                              { action: "set_schedule_status", filmId: s.id, status: "closed" },
+                              `Closed "${s.title}".`
+                            )
+                          }
+                          className="rounded-full bg-white/[0.08] px-2.5 py-1 text-zinc-300 hover:bg-white/15"
+                        >
+                          Close
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setNewFilm({
+                            id: s.id,
+                            title: s.title || "",
+                            year: s.year || "",
+                            tmdbId: s.tmdbId ? String(s.tmdbId) : "",
+                            episodeNum: s.episodeNum ? String(s.episodeNum) : "",
+                            episodeDate: s.episodeDate || "",
+                            cutoffIso: s.cutoffIso || "",
+                            pickNote: s.pickNote || "",
+                            googleFormUrl: s.googleFormUrl || "",
+                            randomWord: "",
+                            status: s.status || "open",
+                            makePrimaryOpen: s.status === "open",
+                          })
+                        }
+                        className="rounded-full bg-white/[0.08] px-2.5 py-1 text-zinc-200 hover:bg-white/15"
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!window.confirm(`Delete "${s.title}" from the schedule?`)) return;
+                          postAdmin(
+                            { action: "delete_schedule", filmId: s.id },
+                            `Removed "${s.title}".`
+                          );
+                        }}
+                        className="rounded-full px-2 py-1 text-zinc-500 hover:text-rose-300"
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            <section className="rounded-3xl bg-zinc-900/60 p-6 ring-1 ring-white/[0.08] space-y-4 h-fit">
             <h2 className="text-base font-semibold text-white">
               Optional: Single Evergreen Pre-Filled Google Form
             </h2>
@@ -981,6 +1352,7 @@ export default function AdminClient() {
               </div>
             </form>
           </section>
+          </div>
         </div>
       ) : null}
     </div>

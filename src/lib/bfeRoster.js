@@ -120,6 +120,7 @@ export const PHONETIC_TOKEN_ALIASES = new Map([
   ["asherah", "aashrey"],
   ["oshera", "aashrey"],
   ["ashrafe", "aashrey"],
+  ["auchter", "aashrey"],
 
   // Hosts
   ["megs", "megan"],

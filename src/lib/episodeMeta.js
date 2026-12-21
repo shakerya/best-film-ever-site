@@ -43,6 +43,11 @@ const NON_REVIEW_FORMATS = [
   "friends of the podcast",
   "cinematic council",
   "off-script",
+  "best of 20",
+  "year in review",
+  "bfe awards",
+  "christmas special",
+  "holiday special",
 ];
 
 function stripAllTrailingNotes(s) {

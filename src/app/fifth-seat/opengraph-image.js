@@ -6,7 +6,7 @@ import { readBfeState, computeBeetrootSummary } from "@/lib/bfeStore";
 import { getMovieByIdCached, tmdbImageUrl } from "@/lib/tmdb";
 
 export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
+export const revalidate = 300;
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -19,7 +19,7 @@ try {
 }
 
 export default async function Image() {
-  const state = await readBfeState();
+  const state = await readBfeState({ revalidate: 300 });
   const active =
     state.schedule.find((s) => s.status === "open") || state.schedule[0] || {
       title: "Platoon",

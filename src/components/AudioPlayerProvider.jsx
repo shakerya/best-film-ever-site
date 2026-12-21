@@ -30,22 +30,24 @@ export default function AudioPlayerProvider({ children }) {
 
   function playEpisode(nextTrack) {
     if (!nextTrack?.audioUrl) return;
-    if (track?.audioUrl === nextTrack.audioUrl && audioRef.current) {
-      if (audioRef.current.paused) {
-        audioRef.current.play().catch(() => {});
+    const el = audioRef.current;
+    if (track?.audioUrl === nextTrack.audioUrl && el) {
+      if (el.paused) {
+        el.play().catch(() => {});
       } else {
-        audioRef.current.pause();
+        el.pause();
       }
       return;
     }
     setTrack(nextTrack);
     setCurrentTime(0);
-    setTimeout(() => {
-      if (audioRef.current) {
-        audioRef.current.load();
-        audioRef.current.play().catch(() => {});
-      }
-    }, 30);
+    setDuration(0);
+    // Call load/play synchronously on the mounted <audio> element so iOS Safari honors user gesture
+    if (el) {
+      el.src = nextTrack.audioUrl;
+      el.load();
+      el.play().catch(() => {});
+    }
   }
 
   function skipBy(deltaSec) {
@@ -66,18 +68,18 @@ export default function AudioPlayerProvider({ children }) {
     <AudioPlayerContext.Provider value={{ track, playing, playEpisode }}>
       {children}
 
+      <audio
+        ref={audioRef}
+        preload="metadata"
+        onPlay={() => setPlaying(true)}
+        onPause={() => setPlaying(false)}
+        onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
+        onLoadedMetadata={(e) => setDuration(e.currentTarget.duration || 0)}
+        className="hidden"
+      />
+
       {track ? (
         <div className="fixed bottom-0 inset-x-0 z-50 border-t border-white/10 bg-zinc-950/95 backdrop-blur-2xl shadow-[0_-12px_40px_rgba(0,0,0,0.7)]">
-          <audio
-            ref={audioRef}
-            src={track.audioUrl}
-            preload="metadata"
-            onPlay={() => setPlaying(true)}
-            onPause={() => setPlaying(false)}
-            onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
-            onLoadedMetadata={(e) => setDuration(e.currentTarget.duration || 0)}
-          />
-
           <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-3 sm:px-6">
             <div className="flex items-center gap-3 min-w-0">
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -96,6 +98,7 @@ export default function AudioPlayerProvider({ children }) {
                 </div>
                 <Link
                   href={`/episodes/${track.slug}`}
+                  prefetch={false}
                   className="block truncate text-sm font-semibold text-white hover:underline max-w-[220px] sm:max-w-xs"
                 >
                   {track.title}

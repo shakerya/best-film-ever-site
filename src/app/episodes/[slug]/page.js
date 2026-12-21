@@ -1,8 +1,12 @@
 import Link from "next/link";
-import Image from "next/image";
 import { notFound } from "next/navigation";
 import { getEpisodesFromRss } from "@/lib/podcast";
-import { resolveEpisodeMovieCached, getMovieBundle, tmdbImageUrl } from "@/lib/tmdb";
+import {
+  resolveEpisodeMovieCached,
+  getMovieBundle,
+  getVerifiedEpisodeTmdb,
+  tmdbImageUrl,
+} from "@/lib/tmdb";
 import { getEpisodeNumberIfFullReview, stripLeadingEpisodeNumber } from "@/lib/episodeMeta";
 import { hostsForKeys } from "@/lib/hosts";
 import { getMergedEpisodeDataByNumber, BFE_LINKS } from "@/lib/bfeStore";
@@ -187,6 +191,14 @@ function DirectorCard({ director }) {
   );
 }
 
+function sanitizeShowNotesHtml(html) {
+  return String(html || "")
+    .replace(/<script[\s\S]*?<\/script>/gi, "")
+    .replace(/<iframe[\s\S]*?<\/iframe>/gi, "")
+    .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "")
+    .replace(/javascript:/gi, "");
+}
+
 export async function generateMetadata({ params }) {
   const { slug } = await params;
   const episodes = await getEpisodesFromRss();
@@ -194,9 +206,28 @@ export async function generateMetadata({ params }) {
 
   if (!ep) return { title: "Episode not found" };
 
+  const title = decodeEntities(ep.title);
+  const description = decodeEntities(ep.descriptionText || "").slice(0, 160);
+  const epNum = getEpisodeNumberIfFullReview(ep.title);
+  const verified = epNum ? getVerifiedEpisodeTmdb(epNum) : null;
+  const poster = verified?.movie?.poster_path
+    ? tmdbImageUrl(verified.movie.poster_path, "w780")
+    : ep.posterUrl || ep.image || "/bfe-logo-512.png";
+
   return {
-    title: decodeEntities(ep.title),
-    description: decodeEntities(ep.descriptionText || "").slice(0, 160),
+    title,
+    description,
+    openGraph: {
+      title: `${title} • Best Film Ever`,
+      description,
+      images: poster ? [{ url: poster }] : undefined,
+    },
+    twitter: {
+      card: "summary",
+      title: `${title} • Best Film Ever`,
+      description,
+      images: poster ? [poster] : undefined,
+    },
   };
 }
 
@@ -312,11 +343,16 @@ export default async function EpisodePage({ params }) {
 
       <div className="mx-auto max-w-6xl px-4 sm:px-6 pb-16 pt-5 sm:pt-8">
         <div className="mb-4 sm:mb-6 flex items-center justify-between gap-3">
-          <Link href="/" className="text-xs font-medium text-zinc-400 hover:text-white transition">
+          <Link
+            href="/"
+            prefetch={false}
+            className="text-xs font-medium text-zinc-400 hover:text-white transition"
+          >
             ← Library
           </Link>
           <Link
             href="/leaderboard"
+            prefetch={false}
             className="text-xs font-medium text-zinc-400 hover:text-amber-300 transition"
           >
             Leaderboard →
@@ -352,13 +388,11 @@ export default async function EpisodePage({ params }) {
               <div className="w-24 sm:w-40 md:w-[210px] shrink-0">
                 <div className="overflow-hidden rounded-xl sm:rounded-2xl bg-black/30 ring-1 ring-white/15 shadow-2xl">
                   {posterPath ? (
-                    <Image
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
                       src={posterUrl}
                       alt={`${movieTitle} poster`}
-                      width={480}
-                      height={720}
-                      className="h-auto w-full object-cover"
-                      priority={false}
+                      className="aspect-[2/3] w-full object-cover"
                     />
                   ) : rssCoverUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
@@ -466,6 +500,7 @@ export default async function EpisodePage({ params }) {
                 {bfeScorecard.randomWord ? (
                   <Link
                     href="/gif"
+                    prefetch={false}
                     className="rounded-full bg-white/[0.08] px-3.5 py-1.5 text-xs font-medium text-white ring-1 ring-white/15 hover:bg-white/15 transition"
                   >
                     #BFERandomWord GIF Game →
@@ -473,6 +508,7 @@ export default async function EpisodePage({ params }) {
                 ) : null}
                 <Link
                   href="/fifth-seat"
+                  prefetch={false}
                   className="rounded-full bg-white px-3.5 py-1.5 text-xs font-semibold text-zinc-950 hover:bg-zinc-200 transition"
                 >
                   Rate Upcoming Film →
@@ -638,7 +674,7 @@ export default async function EpisodePage({ params }) {
                   id="full-notes"
                   className="prose prose-invert mt-3.5 max-w-none text-sm prose-a:text-amber-300 prose-a:underline hover:prose-a:no-underline break-words"
                   style={{ lineHeight: 1.65 }}
-                  dangerouslySetInnerHTML={{ __html: ep.descriptionHtml || "" }}
+                  dangerouslySetInnerHTML={{ __html: sanitizeShowNotesHtml(ep.descriptionHtml) }}
                 />
               </details>
             </div>
@@ -664,6 +700,7 @@ export default async function EpisodePage({ params }) {
                 </a>
                 <Link
                   href="/fifth-seat"
+                  prefetch={false}
                   className="inline-flex items-center justify-center rounded-full bg-white/[0.08] px-4 py-2 text-xs font-medium text-white ring-1 ring-white/15 hover:bg-white/15 transition"
                 >
                   This Week’s Film

@@ -22,6 +22,18 @@ export const metadata = {
   title: "Fifth Seat & Beetroot Poll",
   description:
     "Cast your vote in this week's Best Film Ever Beetroot Metric poll or unlock Patron Fifth-Seat rankings.",
+  openGraph: {
+    type: "website",
+    title: "Fifth Seat & Beetroot Poll • Best Film Ever",
+    description:
+      "Cast your 1-tap vote in this week's Best Film Ever Beetroot Metric poll or submit your Patron Fifth-Seat score.",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Fifth Seat & Beetroot Poll • Best Film Ever",
+    description:
+      "Cast your 1-tap vote in this week's Best Film Ever Beetroot Metric poll or submit your Patron Fifth-Seat score.",
+  },
 };
 
 export default async function FifthSeatPage({ searchParams }) {
@@ -241,11 +253,21 @@ export default async function FifthSeatPage({ searchParams }) {
             <div className="mt-5 sm:mt-8">
               <FifthSeatInteractive
                 key={`${spotlight.id}-${isPatron ? "p" : "g"}`}
-                film={spotlight}
+                film={{
+                  id: spotlight.id,
+                  title: spotlight.title,
+                  year: spotlight.year,
+                  episodeNum: spotlight.episodeNum,
+                  status: spotlight.status,
+                  pickNote: spotlight.pickNote,
+                }}
                 isPatron={isPatron}
                 unlockFailed={unlockFailed}
                 googleFormLink={spotlight.googleFormLink}
                 initialFifthSeatCount={spotlight.fifthSummary.count}
+                initialFifthSeatAvg={
+                  spotlight.status === "closed" ? spotlight.fifthSummary.average : null
+                }
                 initialBeetroot={spotlight.beetSummary}
                 initialMyBeetChoice={initialMyBeetChoice}
               />
@@ -274,6 +296,7 @@ export default async function FifthSeatPage({ searchParams }) {
                   <Link
                     key={item.id}
                     href={`/fifth-seat?film=${encodeURIComponent(item.id)}`}
+                    prefetch={false}
                     className={`flex gap-3.5 rounded-2xl p-3.5 transition ${
                       isSelected
                         ? "bg-white/[0.09] ring-1 ring-white/35"
@@ -338,7 +361,7 @@ export default async function FifthSeatPage({ searchParams }) {
               Fifth-Seat Hall of Honor
             </h2>
             <p className="mt-1 text-xs text-zinc-400">
-              Verified Fifth-Seat appearances logged since Episode 301.
+              Verified Fifth-Seat appearances logged across the BFE archive.
             </p>
 
             <div className="mt-4 space-y-2">

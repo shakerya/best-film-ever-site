@@ -226,6 +226,7 @@ function SourceCitations({ sources = [] }) {
           <Link
             key={`${s.slug}-${idx}`}
             href={`/episodes/${s.slug}`}
+            prefetch={false}
             className="group flex shrink-0 items-center gap-2 rounded-xl bg-zinc-900/90 px-3 py-2 text-xs ring-1 ring-white/[0.08] hover:bg-zinc-800/90 hover:ring-amber-300/35 transition max-w-[260px]"
           >
             <span className="shrink-0 rounded-md bg-amber-300/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300 tabular-nums">
@@ -249,6 +250,7 @@ function SourceCitations({ sources = [] }) {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <Link
                   href={`/episodes/${s.slug}`}
+                  prefetch={false}
                   className="font-semibold text-white hover:text-amber-300 transition"
                 >
                   {s.title} ↗
@@ -281,16 +283,35 @@ export default function ArchiveChatClient({ stats, hasLlmKey, requiresPasscode }
   const textareaRef = useRef(null);
 
   useEffect(() => {
+    if (!requiresPasscode) return;
+    let cancelled = false;
     try {
       const saved = localStorage.getItem("bfe_vault_passcode") || "";
-      if (saved) {
-        setPasscode(saved);
-        setUnlocked(true);
-      }
+      if (!saved) return;
+      setPasscode(saved);
+      fetch("/api/chat?verify=1", { headers: { "x-bfe-passcode": saved } })
+        .then((res) => {
+          if (cancelled) return;
+          if (res.ok) {
+            setUnlocked(true);
+          } else {
+            try {
+              localStorage.removeItem("bfe_vault_passcode");
+            } catch {
+              // ignore
+            }
+            setPasscode("");
+            setUnlocked(false);
+          }
+        })
+        .catch(() => {});
     } catch {
       // ignore
     }
-  }, []);
+    return () => {
+      cancelled = true;
+    };
+  }, [requiresPasscode]);
 
   useEffect(() => {
     if (messages.length > 0 || loading) {
@@ -518,8 +539,9 @@ export default function ArchiveChatClient({ stats, hasLlmKey, requiresPasscode }
               </span>
             </h1>
             <p className="mx-auto mt-2.5 max-w-xl text-xs sm:text-sm leading-relaxed text-zinc-400">
-              Search {stats.chunkCount.toLocaleString()} spoken segments, all 356 official
-              scorecards, Patron Fifth-Seat ballots, and running bits from 2020 to today.
+              Search {stats.chunkCount.toLocaleString()} spoken segments, all{" "}
+              {stats.fullReviewCount} official scorecards, Patron Fifth-Seat ballots, and running
+              bits from 2020 to today.
             </p>
           </div>
 

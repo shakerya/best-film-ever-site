@@ -7,8 +7,18 @@ import {
   getCatalogSummaryForPrompt,
   ensureDynamicTranscriptsLoaded,
 } from "@/lib/transcriptSearch";
-import { getAllRankedLeaderboardItems } from "@/lib/bfeStore";
+import { getAllRankedLeaderboardItems, checkRateLimit } from "@/lib/bfeStore";
 import { PATRON_NICKNAME_LORE, canonicalizePatronName } from "@/lib/bfeRoster";
+
+export const maxDuration = 60;
+
+function getClientIp(req) {
+  return (
+    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    req.headers.get("x-real-ip")?.trim() ||
+    "unknown"
+  );
+}
 
 // Prevent macOS Node IPv6 DNS flakiness ("TypeError: fetch failed")
 try {
@@ -159,18 +169,18 @@ ${patronLoreBlock}
 COMPLETE PATRON FIFTH-SEAT DIRECTORY & SCORES ACROSS ALL EPISODES:
 ${patronDirectoryLines || "(None loaded)"}
 
-COMPLETE ${stats?.fullReviewCount || 359}-EPISODE BFE FILM CATALOG (✓ = transcribed, ⏳ = in final transcription queue):
+COMPLETE ${stats?.fullReviewCount || 361}-EPISODE BFE FILM CATALOG (✓ = transcribed, ⏳ = in final transcription queue):
 ${catalogLine}
 
-VERIFIED OFFICIAL SCORECARDS (Episodes ${stats?.minEpNum || 1}–${stats?.maxEpNum || 359}, Ranked High-to-Low):
+VERIFIED OFFICIAL SCORECARDS (Episodes ${stats?.minEpNum || 1}–${stats?.maxEpNum || 361}, Ranked High-to-Low):
 ${scoreTableSummary}
 ${
   timelineReport
-    ? `\nARCHIVE-WIDE CHRONOLOGICAL & FREQUENCY SCAN (Computed across ALL ${stats?.episodeCount || 638} episodes — use this for "first ever", "earliest", "latest", or "how many times" questions!):\n${timelineReport}\n`
+    ? `\nARCHIVE-WIDE CHRONOLOGICAL & FREQUENCY SCAN (Computed across ALL ${stats?.episodeCount || 643} episodes — use this for "first ever", "earliest", "latest", or "how many times" questions!):\n${timelineReport}\n`
     : ""
 }
 RETRIEVED TRANSCRIPT EXCERPTS FOR THIS QUERY:
-${contextBlocks || "(No direct transcript passages matched — rely on the 358-Episode Catalog and Official Scorecards above.)"}`;
+${contextBlocks || `(No direct transcript passages matched — rely on the ${stats?.fullReviewCount || 361}-Episode Catalog and Official Scorecards above.)`}`;
 
   // Format recent conversation history (up to last 6 messages) so follow-ups ("what did Liam give it?") work seamlessly
   const cleanHistory = Array.isArray(history)
@@ -338,6 +348,17 @@ export async function POST(req) {
     return NextResponse.json(
       { ok: false, error: "Invalid vault passcode. Access restricted to owner preview." },
       { status: 401 }
+    );
+  }
+
+  const rl = await checkRateLimit(`vault_chat:${getClientIp(req)}`, {
+    limit: 25,
+    windowSec: 600,
+  });
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { ok: false, error: "Rate limit reached — please wait a few minutes before asking more Vault questions." },
+      { status: 429 }
     );
   }
 

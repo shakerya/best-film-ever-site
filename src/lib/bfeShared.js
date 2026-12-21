@@ -2,10 +2,10 @@
 // Client-safe constants & pure helpers (no Node fs imports)
 
 export const BFE_LINKS = {
-  patreon: "https://www.patreon.com/cw/BFE",
+  patreon: "https://www.patreon.com/BFE",
   podbean: "https://bestfilmever.podbean.com/",
   apple: "https://podcasts.apple.com/gb/podcast/best-film-ever/id1508926029",
-  spotify: "https://open.spotify.com/show/211kE9cGEsEm",
+  spotify: "https://open.spotify.com/show/4o5ZvtvZ64XAoxIIxiAj1q",
   xProfile: "https://x.com/bestfilmeverpod",
   xGroupChat: "https://x.com/i/chat/g1480184450503913473",
   xGifThreadSearch:

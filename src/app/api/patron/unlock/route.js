@@ -1,11 +1,20 @@
 // src/app/api/patron/unlock/route.js
 import { NextResponse } from "next/server";
+import { checkRateLimit } from "@/lib/bfeStore";
 import {
   PATRON_COOKIE_NAME,
   getExpectedPatronKey,
   hashPatronKey,
   isValidPatronKeyInput,
 } from "@/lib/patronAuth";
+
+function getClientIp(req) {
+  return (
+    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    req.headers.get("x-real-ip")?.trim() ||
+    "unknown"
+  );
+}
 
 const ONE_YEAR_SECONDS = 60 * 60 * 24 * 365;
 
@@ -25,9 +34,19 @@ export async function GET(req) {
   const url = new URL(req.url);
   const key = url.searchParams.get("key") || "";
   const nextPath = url.searchParams.get("next") || "/fifth-seat";
-  const safeNext = nextPath.startsWith("/") ? nextPath : "/fifth-seat";
+  const safeNext =
+    nextPath.startsWith("/") && !nextPath.startsWith("//") && !nextPath.includes("\\")
+      ? nextPath
+      : "/fifth-seat";
 
   if (!isValidPatronKeyInput(key)) {
+    const rl = await checkRateLimit(`patron_unlock:${getClientIp(req)}`, {
+      limit: 20,
+      windowSec: 600,
+    });
+    if (!rl.allowed) {
+      return NextResponse.json({ ok: false, error: "Too many attempts. Try again later." }, { status: 429 });
+    }
     return NextResponse.redirect(new URL(`${safeNext}?unlock=invalid`, req.url));
   }
 
@@ -38,6 +57,17 @@ export async function GET(req) {
 // Passphrase form handler
 export async function POST(req) {
   try {
+    const rl = await checkRateLimit(`patron_unlock:${getClientIp(req)}`, {
+      limit: 20,
+      windowSec: 600,
+    });
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { ok: false, error: "Too many unlock attempts. Please wait a few minutes and try again." },
+        { status: 429 }
+      );
+    }
+
     const body = await req.json();
     const key = String(body?.key || "");
     if (!isValidPatronKeyInput(key)) {

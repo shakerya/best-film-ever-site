@@ -11,7 +11,7 @@ export const metadata = {
 export default function AdminPage() {
   return (
     <main className="min-h-screen bg-zinc-950 text-white">
-      <div className="mx-auto max-w-6xl px-6 pb-20 pt-8">
+      <div className="mx-auto max-w-6xl px-4 sm:px-6 pb-20 pt-6 sm:pt-8">
         <AdminClient />
       </div>
     </main>

@@ -2,7 +2,7 @@
 import { readBfeState } from "@/lib/bfeStore";
 import GifArenaClient from "@/components/GifArenaClient";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
 export const metadata = {
   title: "GIF of the Week (#BFERandomWord)",
@@ -11,15 +11,15 @@ export const metadata = {
 };
 
 export default async function GifGamePage() {
-  const state = await readBfeState();
+  const state = await readBfeState({ revalidate: 60 });
   const rounds = state.gifRounds || [];
   const rawActive = rounds.find((r) => r.status === "open") || rounds[0] || null;
   const pastRounds = rounds.filter((r) => r.id !== rawActive?.id);
 
-  // Redact secret randomWord & entries on initial server render so listeners MUST know the word to unlock
+  // Redact secret randomWord, entries, and word-bearing id on initial server render
   const safeActiveRound = rawActive
     ? {
-        id: rawActive.id,
+        id: rawActive.epNum ? `ep-${rawActive.epNum}` : rawActive.id,
         epNum: rawActive.epNum,
         filmTitle: rawActive.filmTitle,
         hint: rawActive.hint || "",
@@ -32,7 +32,7 @@ export default async function GifGamePage() {
 
   return (
     <main className="min-h-screen bg-zinc-950 text-white">
-      <div className="mx-auto max-w-6xl px-6 pb-20 pt-8">
+      <div className="mx-auto max-w-6xl px-4 sm:px-6 pb-20 pt-6 sm:pt-8">
         <GifArenaClient activeRound={safeActiveRound} pastRounds={pastRounds} />
       </div>
     </main>

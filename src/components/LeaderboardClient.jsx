@@ -97,6 +97,7 @@ export default function LeaderboardClient({ items = [] }) {
               <Link
                 key={ep.epNum}
                 href={`/episodes/${ep.slug}`}
+                prefetch={false}
                 className="block p-4 sm:p-5 hover:bg-white/[0.03] transition"
               >
                 <div className="flex items-center justify-between gap-3">

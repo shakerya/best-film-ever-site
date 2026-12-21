@@ -382,13 +382,42 @@ export function getArchiveStats() {
   if (cachedStats && cachedStatsSyncedCount === currentSynced) {
     return cachedStats;
   }
-  // Fast zero-gunzip path when no extra uncompacted files exist beyond transcriptCorpus.json.gz
-  if (currentSynced === 0 && fs.existsSync(STATS_JSON_PATH)) {
+  // Fast zero-gunzip path when no uncompacted local files exist beyond transcriptCorpus.json.gz
+  let localExtraCount = 0;
+  try {
+    if (fs.existsSync(EXTRA_TRANSCRIPTS_DIR)) {
+      localExtraCount = fs.readdirSync(EXTRA_TRANSCRIPTS_DIR).filter((f) => f.endsWith(".json")).length;
+    }
+  } catch {
+    localExtraCount = 0;
+  }
+  if (localExtraCount === 0 && fs.existsSync(STATS_JSON_PATH)) {
     try {
       const precomputed = JSON.parse(fs.readFileSync(STATS_JSON_PATH, "utf-8"));
       if (precomputed?.episodeCount) {
-        cachedStats = precomputed;
-        cachedStatsSyncedCount = 0;
+        let extraFull = 0;
+        let extraOther = 0;
+        let extraWords = 0;
+        let extraChunks = 0;
+        let maxEp = precomputed.maxEpNum || 0;
+        for (const ep of dynamicCloudEpisodes) {
+          if (ep.epNum && precomputed.maxEpNum && Number(ep.epNum) <= precomputed.maxEpNum) continue;
+          if (ep.isFull) extraFull += 1;
+          else extraOther += 1;
+          if (ep.epNum && Number(ep.epNum) > maxEp) maxEp = Number(ep.epNum);
+          extraWords += ep.words || 0;
+          extraChunks += Array.isArray(ep.chunks) ? ep.chunks.length : 0;
+        }
+        cachedStats = {
+          episodeCount: precomputed.episodeCount + extraFull + extraOther,
+          fullReviewCount: precomputed.fullReviewCount + extraFull,
+          extrasCount: precomputed.extrasCount + extraOther,
+          totalWords: precomputed.totalWords + extraWords,
+          chunkCount: precomputed.chunkCount + extraChunks,
+          minEpNum: precomputed.minEpNum,
+          maxEpNum: maxEp || precomputed.maxEpNum,
+        };
+        cachedStatsSyncedCount = currentSynced;
         return cachedStats;
       }
     } catch {
@@ -549,15 +578,8 @@ export function searchTranscripts(rawQuery, { topK = 14, recentContextText = "" 
   const unindexedTargets = detectedCatalog.filter((t) => !idx.indexedEpNums.has(t.epNum));
   const targetEpSet = new Set(indexedTargets.map((t) => t.epNum));
 
-  const asksMyScore =
-    /\b(my|mine|i)\b/i.test(rawQuery) &&
-    /\b(score|scores|rating|ratings|review|reviews|gave|give|voted|fifth seat|5th seat|patreon)\b/i.test(
-      rawQuery
-    );
-
   const combinedQueryForTokens = [
     rawQuery,
-    asksMyScore ? "aashrey" : "",
     detectedCatalog.length > 0 && !detectCatalogEpisodesInText(rawQuery).length
       ? detectedCatalog.map((d) => d.title).join(" ")
       : "",

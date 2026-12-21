@@ -758,7 +758,7 @@ export async function applyExtractedEpisodeToBfeState({
         if (randomWord && !draft.gifRounds.some((r) => Number(r.epNum) === epNum)) {
           const nextEpDate = addDaysIsoDate(ep.isoDate || new Date().toISOString(), 7);
           draft.gifRounds.unshift({
-            id: `ep-${epNum}-${makeSlugSimple(randomWord).slice(0, 24)}`,
+            id: `ep-${epNum}`,
             epNum,
             filmTitle,
             randomWord,

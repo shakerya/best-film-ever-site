@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { BFE_LINKS } from "@/lib/bfeShared";
@@ -19,11 +20,13 @@ export default function FifthSeatInteractive({
   unlockFailed = false,
   googleFormLink,
   initialFifthSeatCount = 0,
+  initialFifthSeatAvg = null,
   initialBeetroot,
   initialMyBeetChoice = "",
 }) {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState(isPatron ? "fifth-seat" : "beetroot");
+  const [confirmLock, setConfirmLock] = useState(false);
 
   const [patronKeyInput, setPatronKeyInput] = useState("");
   const [unlocking, setUnlocking] = useState(false);
@@ -233,14 +236,33 @@ export default function FifthSeatInteractive({
               <span className="rounded-full bg-amber-300/15 px-3 py-1 font-medium text-amber-300 ring-1 ring-amber-300/30">
                 Patron Unlocked
               </span>
-              <button
-                type="button"
-                onClick={handleLockPreview}
-                className="text-zinc-500 hover:text-zinc-300 transition"
-                title="Clear cookie to preview what non-patrons see"
-              >
-                Lock preview
-              </button>
+              {confirmLock ? (
+                <span className="inline-flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleLockPreview}
+                    className="text-rose-300 hover:text-rose-200 font-medium transition"
+                  >
+                    Confirm lock
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmLock(false)}
+                    className="text-zinc-500 hover:text-zinc-300 transition"
+                  >
+                    Cancel
+                  </button>
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setConfirmLock(true)}
+                  className="text-zinc-500 hover:text-zinc-300 transition"
+                  title="Clear cookie to preview what non-patrons see"
+                >
+                  Lock
+                </button>
+              )}
             </>
           ) : fifthCount > 0 ? (
             <span className="text-zinc-400">
@@ -316,6 +338,40 @@ export default function FifthSeatInteractive({
         ) : (
           /* UNLOCKED PATRON FIFTH-SEAT FORM */
           <div className="mt-6">
+            {film.status === "closed" ? (
+              <div className="rounded-2xl bg-zinc-900/75 p-6 ring-1 ring-white/[0.08] space-y-4">
+                <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-zinc-400">
+                  Submissions Closed · Episode {film.episodeNum || ""}
+                </div>
+                <h3 className="text-xl font-semibold text-white">
+                  Fifth-Seat voting has closed for {film.title}.
+                </h3>
+                <p className="text-sm text-zinc-400">
+                  {fifthCount > 0
+                    ? `${fifthCount} Patron Fifth-Seat${fifthCount === 1 ? "" : "s"} logged${
+                        initialFifthSeatAvg !== null ? ` — Official Fifth-Seat Avg: ${initialFifthSeatAvg}/10.` : "."
+                      }`
+                    : "This episode has already aired."}
+                </p>
+                <div className="flex flex-wrap gap-2.5 pt-1">
+                  <Link
+                    href="/fifth-seat"
+                    prefetch={false}
+                    className="rounded-full bg-white px-5 py-2 text-xs font-semibold text-zinc-950 hover:bg-zinc-200 transition"
+                  >
+                    Go to Current Open Film →
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("beetroot")}
+                    className="rounded-full bg-white/[0.08] px-4 py-2 text-xs font-medium text-white ring-1 ring-white/15 hover:bg-white/15 transition"
+                  >
+                    View Beetroot Results
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <>
             {googleFormLink?.url ? (
               <div className="mb-6 flex flex-col gap-3 rounded-2xl bg-zinc-900/70 p-4 ring-1 ring-white/[0.08] sm:flex-row sm:items-center sm:justify-between">
                 <div>
@@ -439,7 +495,7 @@ export default function FifthSeatInteractive({
                     rows={3}
                     value={thoughts}
                     onChange={(e) => setThoughts(e.target.value)}
-                    placeholder="A quick review, favorite scene, or custom rating unit (e.g. '8 carnivorous plants out of 10')…"
+                    placeholder="A quick review, favorite scene, or custom rating unit (e.g. '8 out of 10')…"
                     className="mt-2 w-full rounded-xl bg-zinc-900 px-4 py-2.5 text-sm text-white placeholder:text-zinc-500 ring-1 ring-white/10 focus:outline-none focus:ring-white/30"
                   />
                 </div>
@@ -474,6 +530,8 @@ export default function FifthSeatInteractive({
                   </button>
                 </div>
               </form>
+            )}
+              </>
             )}
           </div>
         )

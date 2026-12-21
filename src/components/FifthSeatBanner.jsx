@@ -61,7 +61,7 @@ export default function FifthSeatBanner({
       <div className="relative flex flex-col gap-4 p-4 sm:p-6 md:flex-row md:items-center md:justify-between">
         <div className="flex items-start sm:items-center gap-3.5 sm:gap-5 min-w-0">
           {posterUrl ? (
-            <Link href="/fifth-seat" className="shrink-0 group">
+            <Link href="/fifth-seat" prefetch={false} className="shrink-0 group">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={posterUrl}
@@ -99,6 +99,7 @@ export default function FifthSeatBanner({
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <Link
             href="/fifth-seat"
+            prefetch={false}
             className="inline-flex items-center justify-center rounded-full bg-white px-4 py-2 sm:px-5 sm:py-2.5 text-xs sm:text-sm font-semibold text-zinc-950 hover:bg-zinc-200 transition"
           >
             {isPatron ? "Submit Fifth-Seat →" : "Vote in Poll / Fifth-Seat →"}

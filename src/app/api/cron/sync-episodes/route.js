@@ -13,10 +13,10 @@ export async function GET(req) {
   const authHeader = req.headers.get("authorization") || "";
   const passHeader = req.headers.get("x-bfe-passcode") || "";
 
-  const authorizedByCron = cronSecret ? authHeader === `Bearer ${cronSecret}` : true;
-  const authorizedByAdmin = passHeader === adminCode;
+  const authorizedByCron = Boolean(cronSecret && authHeader === `Bearer ${cronSecret}`);
+  const authorizedByAdmin = Boolean(adminCode && passHeader === adminCode);
 
-  if (cronSecret && !authorizedByCron && !authorizedByAdmin) {
+  if (!authorizedByCron && !authorizedByAdmin) {
     return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
   }
 

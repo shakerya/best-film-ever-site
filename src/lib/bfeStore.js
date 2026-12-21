@@ -11,6 +11,7 @@ export { BFE_LINKS, normalizeGifKey };
 const STATE_FILE = path.join(process.cwd(), ".bfe-runtime-state.json");
 const STATE_SCHEMA_VERSION = 2;
 const REDIS_STATE_KEY = "bfe_state_v2";
+const REDIS_LOCK_KEY = "bfe_state_lock_v2";
 const REDIS_AUDIT_KEY = "bfe_audit_log_v2";
 const REDIS_DYNAMIC_TRANSCRIPTS_KEY = "bfe_dynamic_transcripts_v1";
 
@@ -18,18 +19,6 @@ export const GOOGLE_BACKUP_SHEET_URL =
   "https://docs.google.com/spreadsheets/d/1vIPXbt6KfSXeuYTkJHgUPgf2K8TNpwdzyCdgsKK6hxs/edit";
 
 const DEFAULT_SCHEDULE = [
-  {
-    id: "dec-2026-platoon",
-    title: "Platoon",
-    year: "1986",
-    tmdbId: 792,
-    episodeNum: 361,
-    episodeDate: "2026-12-15",
-    cutoffIso: "2026-12-13T18:00:00Z",
-    pickNote: "40th Anniversary • Oliver Stone Best Picture Winner",
-    googleFormUrl: "",
-    status: "open",
-  },
   {
     id: "dec-2026-wonderful-life",
     title: "It's a Wonderful Life",
@@ -40,7 +29,19 @@ const DEFAULT_SCHEDULE = [
     cutoffIso: "2026-12-20T18:00:00Z",
     pickNote: "2026 Christmas Poll Winner (86.1% of the vote!)",
     googleFormUrl: "",
-    status: "upcoming",
+    status: "open",
+  },
+  {
+    id: "dec-2026-platoon",
+    title: "Platoon",
+    year: "1986",
+    tmdbId: 792,
+    episodeNum: 361,
+    episodeDate: "2026-12-15",
+    cutoffIso: "2026-12-13T18:00:00Z",
+    pickNote: "40th Anniversary • Oliver Stone Best Picture Winner",
+    googleFormUrl: "",
+    status: "closed",
   },
   {
     id: "dec-2026-everybody-wants-some",
@@ -118,13 +119,24 @@ const DEFAULT_SCHEDULE = [
 
 const DEFAULT_GIF_ROUNDS = [
   {
+    id: "ep-361",
+    epNum: 361,
+    filmTitle: "Platoon",
+    randomWord: "Cigarettes",
+    hint: "Secret Endgame word from Episode 361 (Platoon).",
+    closesIso: "2026-12-20T18:00:00Z",
+    status: "open",
+    winnerEntryId: null,
+    entries: [],
+  },
+  {
     id: "ep-360-scout",
     epNum: 360,
     filmTitle: "Everybody Wants Some!!",
     randomWord: "Scout",
     hint: "Chosen by BFF Guest James DeGuzman at the start of the Episode 360 Endgame.",
     closesIso: "2026-12-13T18:00:00Z",
-    status: "open",
+    status: "closed",
     winnerEntryId: null,
     entries: [],
   },
@@ -384,7 +396,7 @@ async function fetchKvStateRaw(kv, { revalidate } = {}) {
   return null;
 }
 
-export async function readBfeState({ fresh = false, revalidate } = {}) {
+export async function readBfeState({ fresh = false, revalidate, strict = false } = {}) {
   const now = Date.now();
   if (!fresh && memoryState && now - memoryFetchedAt < 5000) {
     return memoryState;
@@ -408,7 +420,7 @@ export async function readBfeState({ fresh = false, revalidate } = {}) {
             Authorization: `Bearer ${kv.token}`,
             "Content-Type": "application/json",
           },
-          body: JSON.stringify([["SET", REDIS_STATE_KEY, JSON.stringify(initial)]]),
+          body: JSON.stringify([["SET", REDIS_STATE_KEY, JSON.stringify(initial), "NX"]]),
           cache: "no-store",
         });
       }
@@ -416,6 +428,9 @@ export async function readBfeState({ fresh = false, revalidate } = {}) {
       memoryFetchedAt = Date.now();
       return memoryState;
     } catch (e) {
+      if (strict) {
+        throw new Error(`Cloud database temporarily unavailable (${e?.message || "read failed"}).`);
+      }
       console.warn("[bfeStore] Cloud KV read failed, falling back:", e?.message);
     }
   }
@@ -441,18 +456,71 @@ export async function readBfeState({ fresh = false, revalidate } = {}) {
   return memoryState;
 }
 
-export async function writeBfeState(updater, auditEvent = null) {
-  const current = await readBfeState({ fresh: true });
-  const next = typeof updater === "function" ? updater(structuredClone(current)) : updater;
-  next.schemaVersion = STATE_SCHEMA_VERSION;
-  next.updatedAt = new Date().toISOString();
-
-  memoryState = next;
-  memoryFetchedAt = Date.now();
-
-  const kv = getKvConfig();
-  if (kv) {
+async function acquireKvLock(kv, token) {
+  for (let attempt = 0; attempt < 6; attempt++) {
     try {
+      const res = await fetch(`${kv.url}/pipeline`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${kv.token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify([["SET", REDIS_LOCK_KEY, token, "NX", "PX", 4500]]),
+        cache: "no-store",
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data?.[0]?.result === "OK") return true;
+      }
+    } catch {
+      // retry briefly
+    }
+    await new Promise((r) => setTimeout(r, 90 + attempt * 75 + Math.floor(Math.random() * 60)));
+  }
+  return false;
+}
+
+async function releaseKvLock(kv, token) {
+  try {
+    const res = await fetch(`${kv.url}/get/${REDIS_LOCK_KEY}`, {
+      headers: { Authorization: `Bearer ${kv.token}` },
+      cache: "no-store",
+    });
+    if (!res.ok) return;
+    const data = await res.json();
+    if (data?.result === token) {
+      await fetch(`${kv.url}/pipeline`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${kv.token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify([["DEL", REDIS_LOCK_KEY]]),
+        cache: "no-store",
+      });
+    }
+  } catch {
+    // lock expires automatically via PX TTL
+  }
+}
+
+export async function writeBfeState(updater, auditEvent = null) {
+  const kv = getKvConfig();
+  const lockToken = kv ? crypto.randomUUID() : "";
+  let locked = false;
+
+  if (kv) {
+    locked = await acquireKvLock(kv, lockToken);
+  }
+
+  try {
+    // Strict read prevents a transient KV outage from ever overwriting production state with defaults
+    const current = await readBfeState({ fresh: true, strict: Boolean(kv) });
+    const next = typeof updater === "function" ? updater(structuredClone(current)) : updater;
+    next.schemaVersion = STATE_SCHEMA_VERSION;
+    next.updatedAt = new Date().toISOString();
+
+    if (kv) {
       const commands = [["SET", REDIS_STATE_KEY, JSON.stringify(next)]];
       if (auditEvent) {
         commands.push([
@@ -460,6 +528,7 @@ export async function writeBfeState(updater, auditEvent = null) {
           REDIS_AUDIT_KEY,
           JSON.stringify({ timestamp: next.updatedAt, ...auditEvent }),
         ]);
+        commands.push(["LTRIM", REDIS_AUDIT_KEY, -500, -1]);
       }
       const res = await fetch(`${kv.url}/pipeline`, {
         method: "POST",
@@ -471,20 +540,54 @@ export async function writeBfeState(updater, auditEvent = null) {
         cache: "no-store",
       });
       if (!res.ok) {
-        console.error("[bfeStore] Cloud KV pipeline write status:", res.status);
+        throw new Error(`Cloud database write failed (HTTP ${res.status}).`);
       }
-    } catch (e) {
-      console.error("[bfeStore] Cloud KV write error:", e?.message);
+    }
+
+    memoryState = next;
+    memoryFetchedAt = Date.now();
+
+    try {
+      fs.writeFileSync(STATE_FILE, JSON.stringify(next, null, 2), "utf-8");
+    } catch {
+      // Ignore read-only fs on serverless
+    }
+
+    return next;
+  } finally {
+    if (kv && locked) {
+      await releaseKvLock(kv, lockToken);
     }
   }
+}
 
+export async function checkRateLimit(bucketKey, { limit = 30, windowSec = 600 } = {}) {
+  const kv = getKvConfig();
+  if (!kv || !bucketKey) return { allowed: true, remaining: limit };
+  const safeKey = `bfe_rl_${String(bucketKey).replace(/[^a-zA-Z0-9:_-]/g, "").slice(0, 80)}`;
   try {
-    fs.writeFileSync(STATE_FILE, JSON.stringify(next, null, 2), "utf-8");
+    const res = await fetch(`${kv.url}/pipeline`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${kv.token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify([
+        ["INCR", safeKey],
+        ["EXPIRE", safeKey, windowSec, "NX"],
+      ]),
+      cache: "no-store",
+    });
+    if (!res.ok) return { allowed: true, remaining: limit };
+    const data = await res.json();
+    const count = Number(data?.[0]?.result || 1);
+    return {
+      allowed: count <= limit,
+      remaining: Math.max(0, limit - count),
+    };
   } catch {
-    // Ignore read-only fs on serverless
+    return { allowed: true, remaining: limit };
   }
-
-  return next;
 }
 
 let dynamicTranscriptsCache = null;
@@ -568,16 +671,21 @@ export async function saveDynamicTranscriptToKv(slug, record) {
 export async function forwardToGoogleSheetWebhook(eventType, payload) {
   const webhook = process.env.GOOGLE_SHEETS_WEBHOOK_URL;
   if (!webhook) return { synced: false };
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 5000);
   try {
     const res = await fetch(webhook, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ eventType, payload, timestamp: new Date().toISOString() }),
+      signal: controller.signal,
     });
     return { synced: res.ok };
   } catch (e) {
     console.error("[bfeStore] Google Sheets webhook error:", e?.message);
     return { synced: false };
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -789,7 +897,9 @@ export function computeBeetrootSummary(pollData) {
     total,
     beetrootPct: pct,
     qualifies: total >= 10,
-    comments: Array.isArray(pollData?.comments) ? pollData.comments : [],
+    comments: Array.isArray(pollData?.comments)
+      ? pollData.comments.map(({ voterKey: _vk, ...rest }) => rest)
+      : [],
   };
 }
 
