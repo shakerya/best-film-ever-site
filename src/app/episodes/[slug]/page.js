@@ -12,6 +12,11 @@ import { hostsForKeys } from "@/lib/hosts";
 import { getMergedEpisodeDataByNumber, BFE_LINKS } from "@/lib/bfeStore";
 import EpisodePlayButton from "@/components/EpisodePlayButton";
 import BfeEndgameGames from "@/components/BfeEndgameGames";
+import { SpoilerToggleButton } from "@/components/SpoilerModeProvider";
+import {
+  EpisodeHeroScoreBadges,
+  EpisodeScorecardSpoilerGate,
+} from "@/components/EpisodeSpoilerGate";
 
 export const revalidate = 3600;
 
@@ -374,13 +379,16 @@ export default async function EpisodePage({ params }) {
           >
             ← Library
           </Link>
-          <Link
-            href="/leaderboard"
-            prefetch={false}
-            className="text-xs font-medium text-zinc-400 hover:text-amber-300 transition"
-          >
-            Leaderboard →
-          </Link>
+          <div className="flex items-center gap-3">
+            <SpoilerToggleButton />
+            <Link
+              href="/leaderboard"
+              prefetch={false}
+              className="text-xs font-medium text-zinc-400 hover:text-amber-300 transition"
+            >
+              Leaderboard →
+            </Link>
+          </div>
         </div>
 
         {/* HERO (Compact side-by-side poster on mobile so title & meta appear right above the fold) */}
@@ -449,16 +457,10 @@ export default async function EpisodePage({ params }) {
                   <span className="inline-flex items-center rounded-full bg-black/50 px-2.5 py-0.5 text-[10px] sm:text-[11px] font-medium tracking-[0.18em] text-zinc-300 ring-1 ring-white/10">
                     {tmdbId ? "FILM REVIEW" : "EPISODE"}
                   </span>
-                  {bfeScorecard?.combinedScore ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-300/15 px-2.5 py-0.5 text-[11px] sm:text-xs font-semibold text-amber-300 ring-1 ring-amber-300/35">
-                      ★ {bfeScorecard.combinedScore.toFixed(2)} BFE
-                    </span>
-                  ) : null}
-                  {bfeScorecard?.beetrootPct !== undefined ? (
-                    <span className="inline-flex items-center rounded-full bg-white/10 px-2.5 py-0.5 text-[11px] font-medium text-zinc-200 ring-1 ring-white/15">
-                      {bfeScorecard.beetrootPct}% Beetroot
-                    </span>
-                  ) : null}
+                  <EpisodeHeroScoreBadges
+                    combinedScore={bfeScorecard?.combinedScore ?? null}
+                    beetrootPct={bfeScorecard?.beetrootPct}
+                  />
                 </div>
 
                 <h1 className="mt-2 text-2xl sm:text-4xl md:text-5xl font-semibold tracking-tight leading-tight">
@@ -509,7 +511,8 @@ export default async function EpisodePage({ params }) {
 
         {/* Official BFE Scorecard */}
         {bfeScorecard && (bfeScorecard.combinedScore || bfeScorecard.fifthSeatCount !== undefined) ? (
-          <section className="mt-5 sm:mt-6 rounded-2xl sm:rounded-3xl bg-zinc-900/60 p-4 sm:p-6 ring-1 ring-white/[0.08]">
+          <EpisodeScorecardSpoilerGate movieTitle={movieTitle}>
+            <section className="mt-5 sm:mt-6 rounded-2xl sm:rounded-3xl bg-zinc-900/60 p-4 sm:p-6 ring-1 ring-white/[0.08]">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <div className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-[0.16em] text-amber-300">
@@ -613,7 +616,8 @@ export default async function EpisodePage({ params }) {
                 </div>
               </div>
             ) : null}
-          </section>
+            </section>
+          </EpisodeScorecardSpoilerGate>
         ) : null}
 
         {/* Cast strip */}

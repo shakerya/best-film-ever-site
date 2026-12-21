@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Analytics } from "@vercel/analytics/react";
 import { GoogleAnalytics } from "@next/third-parties/google";
 import AudioPlayerProvider from "@/components/AudioPlayerProvider";
+import { SpoilerModeProvider } from "@/components/SpoilerModeProvider";
 import SiteHeader from "@/components/SiteHeader";
 import { BFE_LINKS } from "@/lib/bfeStore";
 import "./globals.css";
@@ -59,8 +60,9 @@ export default function RootLayout({ children }) {
       <body
         className={`${geistSans.variable} ${geistMono.variable} font-sans bg-zinc-950 text-white min-h-screen`}
       >
-        <AudioPlayerProvider>
-          <div className="min-h-screen flex flex-col pb-16">
+        <SpoilerModeProvider>
+          <AudioPlayerProvider>
+            <div className="min-h-screen flex flex-col pb-16">
             <SiteHeader />
             <div className="flex-1">{children}</div>
 
@@ -100,8 +102,9 @@ export default function RootLayout({ children }) {
                 </div>
               </div>
             </footer>
-          </div>
-        </AudioPlayerProvider>
+            </div>
+          </AudioPlayerProvider>
+        </SpoilerModeProvider>
 
         <Analytics />
         {gaId ? <GoogleAnalytics gaId={gaId} /> : null}

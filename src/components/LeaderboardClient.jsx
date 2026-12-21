@@ -3,8 +3,10 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { HOSTS } from "@/lib/hosts";
+import { useSpoilerMode, SpoilerToggleButton } from "@/components/SpoilerModeProvider";
 
 export default function LeaderboardClient({ items = [] }) {
+  const { hideScores, setHideScores } = useSpoilerMode();
   const [mode, setMode] = useState("overall");
   const [hostFilter, setHostFilter] = useState("all");
   const [guestFilter, setGuestFilter] = useState("all"); // all | any | <guestName>
@@ -138,8 +140,24 @@ export default function LeaderboardClient({ items = [] }) {
               ))}
             </select>
           ) : null}
+          <SpoilerToggleButton className="self-start sm:self-auto" />
         </div>
       </div>
+
+      {hideScores ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-amber-300/10 px-4 py-3 text-xs text-amber-200 ring-1 ring-amber-300/25">
+          <span>
+            Spoiler-Free Mode is active — individual ratings are masked while you browse.
+          </span>
+          <button
+            type="button"
+            onClick={() => setHideScores(false)}
+            className="rounded-full bg-white px-3 py-1 text-[11px] font-semibold text-zinc-950 hover:bg-zinc-200 transition"
+          >
+            Show Scores
+          </button>
+        </div>
+      ) : null}
 
       <div className="overflow-hidden rounded-2xl sm:rounded-3xl bg-zinc-900/55 ring-1 ring-white/[0.08]">
         <div className="divide-y divide-white/[0.06]">
@@ -187,7 +205,7 @@ export default function LeaderboardClient({ items = [] }) {
                   </div>
 
                   <div className="flex items-center gap-3 shrink-0">
-                    {ep.patronDelta !== null ? (
+                    {!hideScores && ep.patronDelta !== null ? (
                       <div className="hidden sm:block text-right tabular-nums">
                         <div className="text-[10px] uppercase tracking-wider text-zinc-500">
                           Patron Δ
@@ -210,8 +228,12 @@ export default function LeaderboardClient({ items = [] }) {
                       <div className="text-[9px] sm:text-[10px] uppercase tracking-wider text-zinc-500">
                         BFE
                       </div>
-                      <div className="text-base sm:text-xl font-bold text-amber-300">
-                        ★ {ep.combinedScore.toFixed(2)}
+                      <div
+                        className={`text-base sm:text-xl font-bold ${
+                          hideScores ? "text-zinc-600 select-none" : "text-amber-300"
+                        }`}
+                      >
+                        {hideScores ? "★ •••" : `★ ${ep.combinedScore.toFixed(2)}`}
                       </div>
                     </div>
                   </div>
@@ -224,7 +246,10 @@ export default function LeaderboardClient({ items = [] }) {
                       key={hk}
                       className="rounded-md bg-zinc-950 px-2 py-0.5 text-zinc-300 ring-1 ring-white/[0.08] capitalize tabular-nums"
                     >
-                      {hk}: <strong className="text-white">{val}</strong>
+                      {hk}:{" "}
+                      <strong className={hideScores ? "text-zinc-600" : "text-white"}>
+                        {hideScores ? "••" : val}
+                      </strong>
                     </span>
                   ))}
                   {(ep.guests || []).map((g) => (
@@ -232,15 +257,19 @@ export default function LeaderboardClient({ items = [] }) {
                       key={g.name}
                       className="rounded-md bg-zinc-950 px-2 py-0.5 text-zinc-300 ring-1 ring-white/[0.08] tabular-nums"
                     >
-                      {g.name}: <strong className="text-white">{g.score}</strong>
+                      {g.name}:{" "}
+                      <strong className={hideScores ? "text-zinc-600" : "text-white"}>
+                        {hideScores ? "••" : g.score}
+                      </strong>
                     </span>
                   ))}
                   {ep.fifthSeatAvg !== null && ep.fifthSeatAvg !== undefined ? (
                     <span className="rounded-md bg-amber-300/10 px-2 py-0.5 text-amber-200 ring-1 ring-amber-300/25 tabular-nums">
-                      5th Seat: <strong>{ep.fifthSeatAvg}</strong> ({ep.fifthSeatCount})
+                      5th Seat: <strong>{hideScores ? "••" : ep.fifthSeatAvg}</strong> (
+                      {ep.fifthSeatCount})
                     </span>
                   ) : null}
-                  {ep.patronDelta !== null ? (
+                  {!hideScores && ep.patronDelta !== null ? (
                     <span
                       className={`sm:hidden rounded-md bg-zinc-950 px-2 py-0.5 ring-1 ring-white/[0.06] tabular-nums font-medium ${
                         ep.patronDelta > 0

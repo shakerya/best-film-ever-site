@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { HOSTS, hostsForKeys } from "@/lib/hosts";
+import { useSpoilerMode, SpoilerToggleButton } from "@/components/SpoilerModeProvider";
 
 const PAGE_SIZE = 30;
 
@@ -61,7 +62,7 @@ function HostRow({ keys, guests = [], max = 4 }) {
   );
 }
 
-function PosterTile({ ep }) {
+function PosterTile({ ep, hideScores = false }) {
   const sub = [ep.epNum ? `EP ${ep.epNum}` : ep.dateLabel, ep.year || ep.durationPretty]
     .filter(Boolean)
     .join(" · ");
@@ -106,7 +107,7 @@ function PosterTile({ ep }) {
           <div className="h-full w-full bg-gradient-to-br from-zinc-800 to-zinc-950" />
         )}
 
-        {ep.combinedScore ? (
+        {!hideScores && ep.combinedScore ? (
           <div className="absolute top-2 right-2 flex items-center gap-1 rounded-full bg-zinc-950/85 px-2 py-0.5 text-[10px] sm:text-[11px] font-semibold text-amber-300 ring-1 ring-white/15 backdrop-blur-md">
             <span>★ {ep.combinedScore.toFixed(2)}</span>
           </div>
@@ -128,7 +129,7 @@ function PosterTile({ ep }) {
   );
 }
 
-function FeaturedCard({ ep }) {
+function FeaturedCard({ ep, hideScores = false }) {
   const meta = [
     ep.epNum ? `EP ${ep.epNum}` : "",
     ep.dateLabel,
@@ -193,7 +194,7 @@ function FeaturedCard({ ep }) {
 
         <div className="mt-2 flex items-center justify-between gap-2 min-w-0">
           <HostRow keys={ep.hostKeys} guests={ep.guestNames} max={4} />
-          {ep.combinedScore ? (
+          {!hideScores && ep.combinedScore ? (
             <span className="shrink-0 rounded-full bg-amber-300/10 px-2 py-0.5 text-[11px] font-semibold text-amber-300 ring-1 ring-amber-300/25">
               ★ {ep.combinedScore.toFixed(2)}
             </span>
@@ -205,6 +206,7 @@ function FeaturedCard({ ep }) {
 }
 
 export default function HomeLibraryClient({ episodes = [], featured = [] }) {
+  const { hideScores } = useSpoilerMode();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all"); // all | full | extras
   const [host, setHost] = useState("all");
@@ -299,7 +301,7 @@ export default function HomeLibraryClient({ episodes = [], featured = [] }) {
 
           <div className="mt-3.5 grid grid-cols-1 gap-3 sm:gap-4 md:grid-cols-3">
             {featured.map((ep) => (
-              <FeaturedCard key={ep.slug} ep={ep} />
+              <FeaturedCard key={ep.slug} ep={ep} hideScores={hideScores} />
             ))}
           </div>
         </section>
@@ -357,28 +359,31 @@ export default function HomeLibraryClient({ episodes = [], featured = [] }) {
               ))}
             </div>
 
-            <div className="inline-flex items-center rounded-full bg-zinc-950 p-1 ring-1 ring-white/[0.08]">
-              {[
-                ["newest", "Newest"],
-                ["oldest", "Oldest"],
-                ["score", "Top Rated"],
-              ].map(([sVal, sLbl]) => (
-                <button
-                  key={sVal}
-                  type="button"
-                  onClick={() => {
-                    setSort(sVal);
-                    setPage(1);
-                  }}
-                  className={`whitespace-nowrap rounded-full px-2.5 sm:px-3 py-1 text-[11px] sm:text-xs font-medium transition ${
-                    sort === sVal
-                      ? "bg-white text-zinc-950 font-semibold"
-                      : "text-zinc-400 hover:text-white"
-                  }`}
-                >
-                  {sLbl}
-                </button>
-              ))}
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex items-center rounded-full bg-zinc-950 p-1 ring-1 ring-white/[0.08]">
+                {[
+                  ["newest", "Newest"],
+                  ["oldest", "Oldest"],
+                  ["score", "Top Rated"],
+                ].map(([sVal, sLbl]) => (
+                  <button
+                    key={sVal}
+                    type="button"
+                    onClick={() => {
+                      setSort(sVal);
+                      setPage(1);
+                    }}
+                    className={`whitespace-nowrap rounded-full px-2.5 sm:px-3 py-1 text-[11px] sm:text-xs font-medium transition ${
+                      sort === sVal
+                        ? "bg-white text-zinc-950 font-semibold"
+                        : "text-zinc-400 hover:text-white"
+                    }`}
+                  >
+                    {sLbl}
+                  </button>
+                ))}
+              </div>
+              <SpoilerToggleButton />
             </div>
           </div>
 
@@ -478,7 +483,7 @@ export default function HomeLibraryClient({ episodes = [], featured = [] }) {
 
         <div className="mt-3.5 grid grid-cols-2 gap-3.5 sm:gap-5 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6">
           {pageItems.map((ep) => (
-            <PosterTile key={ep.slug} ep={ep} />
+            <PosterTile key={ep.slug} ep={ep} hideScores={hideScores} />
           ))}
         </div>
 
