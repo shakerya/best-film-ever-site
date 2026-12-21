@@ -667,9 +667,16 @@
     "hosts": {
       "ian": 8,
       "liam": 8,
-      "georgia": 7
+      "georgia": 7,
+      "ellie": 7
     },
-    "combinedScore": 7.67
+    "combinedScore": 7.6,
+    "guests": [
+      {
+        "name": "Debbie",
+        "score": 8
+      }
+    ]
   },
   "38": {
     "epNum": 38,
@@ -1137,8 +1144,8 @@
     "hosts": {
       "ian": 8.5,
       "liam": 7.5,
-      "megan": 9,
-      "georgia": 8.5
+      "georgia": 8.5,
+      "ellie": 9
     },
     "fifthSeatCount": 8,
     "fifthSeatVoters": [
@@ -1168,7 +1175,13 @@
         "quote": "What a fantastic movie and feat of special effects magic."
       }
     ],
-    "combinedScore": 8.38
+    "combinedScore": 8.2,
+    "guests": [
+      {
+        "name": "Debbie",
+        "score": 7.5
+      }
+    ]
   },
   "53": {
     "epNum": 53,
@@ -4685,7 +4698,8 @@
     "hosts": {
       "ian": 9.5,
       "liam": 7.5,
-      "georgia": 7
+      "georgia": 7,
+      "ethan": 10
     },
     "fifthSeatAvg": 8,
     "fifthSeatCount": 1,
@@ -4696,7 +4710,13 @@
         "quote": "The teacher remind me of one of my parents who I've now set boundaries with through the miracle of therapy."
       }
     ],
-    "combinedScore": 8
+    "combinedScore": 8.67,
+    "guests": [
+      {
+        "name": "Hermes Auslander",
+        "score": 10
+      }
+    ]
   },
   "142": {
     "epNum": 142,
@@ -5450,7 +5470,13 @@
         "quote": "John Wick has been on my list for a long time..."
       }
     ],
-    "combinedScore": 6.88
+    "combinedScore": 7.1,
+    "guests": [
+      {
+        "name": "Antony",
+        "score": 8
+      }
+    ]
   },
   "167": {
     "epNum": 167,
@@ -5736,7 +5762,7 @@
     },
     "guests": [
       {
-        "name": "James",
+        "name": "James DeGuzman",
         "score": 8
       }
     ],
@@ -5773,14 +5799,9 @@
     "hosts": {
       "ian": 7,
       "liam": 7.5,
-      "georgia": 5
+      "georgia": 5,
+      "ethan": 7
     },
-    "guests": [
-      {
-        "name": "James",
-        "score": 6.6
-      }
-    ],
     "beetrootPct": 87,
     "fifthSeatAvg": 6.6,
     "fifthSeatCount": 3,
@@ -5801,7 +5822,7 @@
         "quote": "Big that has a massive or big place in my life."
       }
     ],
-    "combinedScore": 6.54
+    "combinedScore": 6.62
   },
   "177": {
     "epNum": 177,
@@ -5813,14 +5834,9 @@
     "tmdbId": 37165,
     "hosts": {
       "ian": 9,
-      "liam": 8
+      "liam": 8,
+      "ethan": 9
     },
-    "guests": [
-      {
-        "name": "James",
-        "score": 8.5
-      }
-    ],
     "beetrootPct": 94,
     "fifthSeatAvg": 8,
     "fifthSeatCount": 2,
@@ -5836,7 +5852,7 @@
         "quote": "The Truman show such a triumph for Jim Carrey as far as I'm concerned."
       }
     ],
-    "combinedScore": 8.38
+    "combinedScore": 8.5
   },
   "178": {
     "epNum": 178,
@@ -6211,8 +6227,14 @@
     "beetrootPct": 80,
     "fifthSeatAvg": 8.25,
     "fifthSeatCount": 1,
-    "combinedScore": 8.42,
-    "randomWord": "Tears"
+    "combinedScore": 8.44,
+    "randomWord": "Tears",
+    "guests": [
+      {
+        "name": "Hermes Auslander",
+        "score": 8.5
+      }
+    ]
   },
   "192": {
     "epNum": 192,
@@ -6426,11 +6448,11 @@
     "filmTitle": "Elemental",
     "tmdbId": 976573,
     "hosts": {
-      "ian": 7,
+      "ian": 6.5,
       "liam": 5,
       "megan": 6,
-      "kevin": 7,
-      "georgia": 7
+      "georgia": 7,
+      "ethan": 7
     },
     "beetrootPct": 63,
     "fifthSeatAvg": 5,
@@ -6447,7 +6469,13 @@
         "quote": "I watched this for the first time today."
       }
     ],
-    "combinedScore": 6.17
+    "combinedScore": 6.21,
+    "guests": [
+      {
+        "name": "Juleen",
+        "score": 7
+      }
+    ]
   },
   "200": {
     "epNum": 200,
@@ -6995,7 +7023,13 @@
         "quote": "Highly recommends cheering yourself up after this down or by strutting around the house and bellowing 'Is that my daughter in there?'"
       }
     ],
-    "combinedScore": 7.77
+    "combinedScore": 8.07,
+    "guests": [
+      {
+        "name": "Hermes Auslander",
+        "score": 9
+      }
+    ]
   },
   "218": {
     "epNum": 218,
@@ -7285,7 +7319,7 @@
     },
     "guests": [
       {
-        "name": "James",
+        "name": "James DeGuzman",
         "score": 8.7
       }
     ],
@@ -11738,6 +11772,14 @@
       {
         "name": "Shai Bergerfroind",
         "score": 9.5
+      },
+      {
+        "name": "Jim",
+        "score": 9.5
+      },
+      {
+        "name": "Richard",
+        "score": 8.5
       }
     ],
     "fifthSeatAvg": 3,
@@ -11748,7 +11790,7 @@
         "score": 3
       }
     ],
-    "combinedScore": 7.38,
+    "combinedScore": 7.92,
     "randomWord": "Sniper",
     "gifWinner": "Ian (Robin Hood bullseye GIF)",
     "pickNote": "Shai Bergerfroind's BFF Pick"
