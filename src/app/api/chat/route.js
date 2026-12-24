@@ -71,21 +71,16 @@ async function generateGroundedAnswer({
     )
     .join("\n\n");
 
-  // Provide ALL verified structured scorecards (ranked #1 to #N) including Fifth-Seat voter scores!
+  // Compact structured scorecards (ranked #1 to #N); individual Patron rosters live in patronDirectoryLines below to avoid duplicating ~15k tokens
   const scoreTableSummary = leaderboard
     .map((ep) => {
       const guestsStr = (ep.guests || []).length
         ? `, Guests=${ep.guests.map((g) => `${g.name}:${g.score}`).join(",")}`
         : "";
       const beetStr = ep.beetrootPct !== undefined ? `, Beetroot=${ep.beetrootPct}%` : "";
-      const votersStr = (ep.fifthSeatVoters || []).length
-        ? ` | Patrons=[${ep.fifthSeatVoters
-            .map((v) => `${v.name}:${v.score ?? "read-on-air"}`)
-            .join(", ")}]`
-        : "";
       return `#${ep.rank} Ep ${ep.epNum} (${ep.filmTitle || ep.title}): OfficialBFE=${ep.combinedScore}/10 | Hosts=${JSON.stringify(
         ep.hosts || {}
-      )}${guestsStr} | 5thSeat=${ep.fifthSeatAvg ?? "none"} (${ep.fifthSeatCount || 0})${votersStr}${beetStr}${
+      )}${guestsStr} | 5thSeat=${ep.fifthSeatAvg ?? "none"} (${ep.fifthSeatCount || 0})${beetStr}${
         ep.randomWord ? ` | Word=${ep.randomWord}` : ""
       }`;
     })
@@ -189,11 +184,11 @@ ${contextBlocks || `(No direct transcript passages matched — rely on the ${sta
         .filter((m) => m && (m.role === "user" || m.role === "assistant") && m.content)
     : [];
 
-  // 1) Google Gemini (GEMINI_API_KEY)
+  // 1) Google Gemini (GEMINI_API_KEY) — fastest reliable models first with bounded per-model timeout so we never hit Vercel's 60s 504 cap
   if (process.env.GEMINI_API_KEY) {
     const candidates = process.env.GEMINI_MODEL
       ? [process.env.GEMINI_MODEL]
-      : ["gemini-3.6-flash", "gemini-3.5-flash", "gemini-3-flash-preview", "gemini-3.5-flash-lite"];
+      : ["gemini-3-flash-preview", "gemini-3.5-flash-lite", "gemini-3.6-flash", "gemini-3.5-flash"];
 
     const geminiContents = [
       ...cleanHistory.map((m) => ({
@@ -219,7 +214,7 @@ ${contextBlocks || `(No direct transcript passages matched — rely on the ${sta
               generationConfig: { temperature: 0.25 },
             }),
           },
-          { retries: 1, timeoutMs: 26000 }
+          { retries: 0, timeoutMs: 18000 }
         );
 
         if (res.ok) {
@@ -230,7 +225,11 @@ ${contextBlocks || `(No direct transcript passages matched — rely on the ${sta
             .trim();
           if (text) return { answer: text, model: geminiModel };
         }
-        if (res.status !== 503 && res.status !== 429 && res.status !== 404) break;
+        const errBody = await res.text().catch(() => "");
+        console.warn(`[chat] ${geminiModel} returned HTTP ${res.status}: ${errBody.slice(0, 180)}`);
+        if (res.status !== 503 && res.status !== 500 && res.status !== 429 && res.status !== 404) {
+          break;
+        }
       } catch (err) {
         console.warn(`[chat] ${geminiModel} fetch failed, trying next:`, err?.message);
       }

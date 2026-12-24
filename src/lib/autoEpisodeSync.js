@@ -33,10 +33,10 @@ const CORPUS_GZ_PATH = path.join(process.cwd(), "src/data/transcriptCorpus.json.
 const EXTRA_TRANSCRIPTS_DIR = path.join(process.cwd(), "src/data/synced-transcripts");
 
 const GEMINI_MODELS = [
-  "gemini-3.6-flash",
-  "gemini-3.5-flash",
   "gemini-3-flash-preview",
   "gemini-3.5-flash-lite",
+  "gemini-3.6-flash",
+  "gemini-3.5-flash",
 ];
 
 function sleep(ms) {
